@@ -46,6 +46,35 @@ func TestSkillCommand(t *testing.T) {
 			t.Errorf("%q: %+v", args, r)
 		}
 	}
+	// A named agent picks that agent's own skills folder.
+	home := t.TempDir()
+	h.env["HOME"] = home
+	for agent, want := range map[string]string{
+		"":            ".claude/skills",
+		"claude":      ".claude/skills",
+		"codex":       ".codex/skills",
+		"agy":         ".gemini/antigravity/skills",
+		"Antigravity": ".gemini/antigravity/skills",
+	} {
+		args := []string{"skill", "install"}
+		if agent != "" {
+			args = append(args, agent)
+		}
+		file := filepath.Join(home, filepath.FromSlash(want), "obsidian-cli", "SKILL.md")
+		if r := h.run("", args...); r.code != 0 || !strings.Contains(r.stdout, file) {
+			t.Errorf("install %q: %+v, want %s", agent, r, file)
+		}
+		if got, _ := os.ReadFile(file); string(got) != string(cliskill.Skill) {
+			t.Errorf("install %q wrote nothing to %s", agent, file)
+		}
+	}
+	h.env["CODEX_HOME"] = filepath.Join(home, "cx")
+	if r := h.run("", "skill", "install", "codex"); r.code != 0 || !strings.Contains(r.stdout, filepath.Join(home, "cx", "skills", "obsidian-cli")) {
+		t.Errorf("CODEX_HOME: %+v", r)
+	}
+	if r := h.run("", "skill", "install", "codex", "--dir", dir); r.code != ExitUsage {
+		t.Errorf("agent and --dir: %+v", r)
+	}
 	if !IsCommand("skill") {
 		t.Error("skill is not a command")
 	}

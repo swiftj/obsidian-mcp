@@ -231,7 +231,7 @@ Each requirement is a single line:
 - **X-CLI-03** `p8` A command takes its vaults from `-vault-dir`, then `OBS_MCP_VAULTS`, then the folder holding `.obsidian` at or above the working directory. With none, it fails and says so. ⟨DECISIONS D-016⟩
 - **X-CLI-04** `p8` `obs-mcp serve VAULT...` and the older `obs-mcp VAULT...` both serve MCP over stdio, with only the protocol on stdout. Whatever follows `--` is a vault. A command runs once and exits. ⟨DECISIONS D-016⟩
 - **X-CLI-05** `p8` Read-only mode and the deny list bind commands as they bind the server: read-only offers no write command. ⟨CLAUDE.md §6⟩
-- **X-CLI-06** `p8` The binary carries an agent skill, `obsidian-cli`, for the commands. `obs-mcp skill` prints it, and `obs-mcp skill install [--dir DIR]` writes it to `DIR/obsidian-cli/SKILL.md` (default `~/.claude/skills`), replacing an older copy. The skill meets the format rules of X-PLUG-08, and every command and flag it shows exists. ⟨DECISIONS D-017⟩
+- **X-CLI-06** `p8` The binary carries an agent skill, `obsidian-cli`, for the commands. `obs-mcp skill` prints it, and `obs-mcp skill install [AGENT] [--dir DIR]` writes it to `DIR/obsidian-cli/SKILL.md`, replacing an older copy. Without `--dir`, the folder is the agent's own: `claude` (the default) `~/.claude/skills`, `codex` `~/.codex/skills` or `$CODEX_HOME/skills`, `agy` `~/.gemini/antigravity/skills`. The skill meets the format rules of X-PLUG-08, and every command and flag it shows exists. ⟨DECISIONS D-017⟩
 
 ## X-PLUG: Packaging
 

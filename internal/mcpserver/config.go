@@ -46,7 +46,8 @@ Commands:
   call TOOL [JSON]  run a tool with its MCP input as JSON (--input FILE, or - for stdin)
   TOOL [ARGS]       run a tool with flags, such as: read-note Notes/Idea.md --heading Tasks
   skill             print the agent skill for these commands; skill install
-                    writes it to ~/.claude/skills (or --dir DIR)
+                    [claude|codex|agy] writes it to that agent's skills
+                    folder (default claude), or to --dir DIR
   version           print the version
 
 VAULT is a vault folder, or NAME=FOLDER to name it. A vault is otherwise

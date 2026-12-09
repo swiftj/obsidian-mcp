@@ -528,6 +528,10 @@ The dependency is added in Phase 2, not before.
 - People who install with `curl` have only the binary, with no repository to copy a skill from.
 - The skill always matches the commands of the binary that wrote it. Running `skill install` again after an upgrade replaces the old copy.
 
+**Other agents**
+- `skill install codex` and `skill install agy` write the same file to Codex's and Antigravity's skills folders. All three agents read `<skills>/<name>/SKILL.md` with `name` and `description` frontmatter, so one file serves them.
+- The folders were read off this Mac on 2026-12-09: Codex 0.157.0 names `$CODEX_HOME/skills`, default `~/.codex/skills`, in its own skill installer, and Antigravity 1.5.18 keeps the owner's existing skill in `~/.gemini/antigravity/skills`.
+
 **Why one skill, apart from the plugin's three**
 - The three plugin skills name MCP tools and their arguments. A shell agent needs commands, flags, stdin, `--json` and exit codes, and may have none of the other three installed, so this one stands alone. It repeats the safety rules and the edit loop, and sends the agent to `obs-mcp help` for details.
 - It is not in the Cowork plugin zip. Cowork gets the tools from the Desktop extension, and a skill for a command it may not be able to run would mislead it.

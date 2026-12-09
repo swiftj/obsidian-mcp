@@ -63,7 +63,7 @@ As an MCP server:
 claude mcp add obs-mcp -- obs-mcp serve /path/to/vault
 ```
 
-Or with no MCP server at all: Claude Code has a shell, so it can run the [commands](#command-line) directly. Run `obs-mcp skill install` once to give it the [skill](#the-agent-skill) for them.
+Or with no MCP server at all: Claude Code has a shell, so it can run the [commands](#command-line) directly. Run `obs-mcp skill install` once to give it the [skill](#the-agent-skill) for them. Codex and Antigravity work the same way.
 
 - **Several vaults:** pass several folders. Use `NAME=FOLDER` to give one a name.
 - **Skills:** copy the folders in `plugin/cowork/skills/` into `~/.claude/skills/`.
@@ -98,11 +98,13 @@ echo '{"path":"Projects/Idea.md"}' | obs-mcp call read_note --input -
 
 ### The agent skill
 
-The binary carries a skill, `obsidian-cli`, that teaches an agent to use these commands: how to find the vault, the read-etag-edit loop, JSON output and exit codes, dry runs, link-safe moves and undo. Install it once and you don't need to describe the commands in a `CLAUDE.md`:
+The binary carries a skill, `obsidian-cli`, that teaches an agent to use these commands: how to find the vault, the read-etag-edit loop, JSON output and exit codes, dry runs, link-safe moves and undo. Install it once and you don't need to describe the commands in a `CLAUDE.md` or `AGENTS.md`:
 
 ```sh
-obs-mcp skill install                        # to ~/.claude/skills, for every project
-obs-mcp skill install --dir .claude/skills   # or into one project
+obs-mcp skill install                        # Claude Code: ~/.claude/skills
+obs-mcp skill install codex                  # Codex: ~/.codex/skills
+obs-mcp skill install agy                    # Antigravity: ~/.gemini/antigravity/skills
+obs-mcp skill install --dir .claude/skills   # any other skills folder, such as one project's
 ```
 
 - Run it again after upgrading `obs-mcp` to update the skill.
