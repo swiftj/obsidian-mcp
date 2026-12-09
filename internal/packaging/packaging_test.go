@@ -427,3 +427,79 @@ func TestMakefile(t *testing.T) {
 		}
 	}
 }
+
+func TestReleaseTargets(t *testing.T) {
+	// X-PLUG-10: release-dist builds a tarball per target, the extension,
+	// the plugin and checksums; release publishes them only from a clean,
+	// pushed main that has notes for the version.
+	b, err := os.ReadFile(repo("Makefile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mk := string(b)
+	target := func(name string) string {
+		i := strings.Index(mk, "\n"+name+":")
+		if i < 0 {
+			t.Fatalf("X-PLUG-10 the Makefile has no %s target", name)
+		}
+		rule := mk[i+1:]
+		if j := strings.Index(rule, "\n\n"); j >= 0 {
+			rule = rule[:j]
+		}
+		return rule
+	}
+	dist := target("release-dist")
+	for _, want := range []string{
+		"release-dist: lint test verify-static plugin",
+		"for t in $(TARGETS)",
+		"obs-mcp-$$os-$$arch.tar.gz",
+		"$(DIST)/obs-mcp-darwin-arm64.mcpb",
+		"$(DIST)/obsidian-vaults-plugin.zip",
+		"shasum -a 256",
+		"SHA256SUMS",
+	} {
+		if !strings.Contains(dist, want) {
+			t.Errorf("X-PLUG-10 release-dist lacks %q", want)
+		}
+	}
+	rel := target("release")
+	for _, want := range []string{
+		"release: release-dist",
+		"--abbrev-ref HEAD)\" = main",
+		"git status --porcelain",
+		"origin/main",
+		"-f $(NOTES)",
+		"gh release create $(TAG)",
+		"--notes-file $(NOTES)",
+		"$(RELEASE)/*",
+	} {
+		if !strings.Contains(rel, want) {
+			t.Errorf("X-PLUG-10 release lacks %q", want)
+		}
+	}
+	if !strings.Contains(mk, "TAG     := v$(VERSION)") || !strings.Contains(mk, "NOTES   := docs/releases/$(TAG).md") {
+		t.Error("X-PLUG-10 the tag or notes path doesn't follow the manifest version")
+	}
+	// The version being released has notes, and the README installs from
+	// the assets by their release names.
+	m := loadManifest(t)
+	if _, err := os.Stat(repo("docs", "releases", "v"+m.Version+".md")); err != nil {
+		t.Errorf("X-PLUG-10 no release notes for v%s: %v", m.Version, err)
+	}
+	readme, err := os.ReadFile(repo("README.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"releases/latest/download/obs-mcp-darwin-arm64.tar.gz",
+		"obs-mcp-linux-amd64.tar.gz",
+		"obs-mcp-linux-arm64.tar.gz",
+		"obs-mcp-darwin-arm64.mcpb",
+		"obsidian-vaults-plugin.zip",
+		"xattr -d com.apple.quarantine",
+	} {
+		if !strings.Contains(string(readme), want) {
+			t.Errorf("X-PLUG-10 the README doesn't mention %q", want)
+		}
+	}
+}
