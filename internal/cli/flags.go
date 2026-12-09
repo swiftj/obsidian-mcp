@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -153,6 +154,9 @@ func (t *tool) param(flag string) *param {
 	return nil
 }
 
+// flagWord matches -name, --name and --name=value.
+var flagWord = regexp.MustCompile(`^--?[A-Za-z][A-Za-z0-9_-]*(=(?s:.*))?$`)
+
 // parsed is a tool command line.
 type parsed struct {
 	input map[string]any
@@ -183,7 +187,9 @@ func (t *tool) parse(args []string, stdin io.Reader) (*parsed, error) {
 	flags := true
 	for i := 0; i < len(args); i++ {
 		a := args[i]
-		if !flags || a == "-" || !strings.HasPrefix(a, "-") {
+		// Only a flag-shaped word is a flag, so text such as "- item" or
+		// "-5" is an argument.
+		if !flags || (a != "--" && !flagWord.MatchString(a)) {
 			positional = append(positional, a)
 			continue
 		}
