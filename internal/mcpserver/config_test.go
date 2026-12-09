@@ -90,3 +90,28 @@ func TestNoExecOrNetwork(t *testing.T) {
 		}
 	}
 }
+
+func TestParseFlags(t *testing.T) {
+	// X-CLI-03: the flags before a command are the server's, -vault-dir
+	// names vaults, and the command and its arguments come back untouched.
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+	c, rest, err := ParseFlags([]string{"-vault-dir", "/v/Work", "-vault-dir=Home=/x/y", "-read-only", "read-note", "A.md", "--json"}, env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(c.Vaults, []VaultSpec{{"Work", "/v/Work"}, {"Home", "/x/y"}}) || !c.ReadOnly || c.LogLevelSet {
+		t.Errorf("config = %+v", c)
+	}
+	if !slices.Equal(rest, []string{"read-note", "A.md", "--json"}) {
+		t.Errorf("rest = %q", rest)
+	}
+	if c, _, err := ParseFlags([]string{"-log-level", "debug", "tools"}, env(nil)); err != nil || !c.LogLevelSet || c.LogLevel != slog.LevelDebug {
+		t.Errorf("log level: %+v, %v", c, err)
+	}
+	if _, _, err := ParseFlags([]string{"-vault-dir", "/a/V", "-vault-dir", "/b/v"}, env(nil)); err == nil {
+		t.Error("two vaults with one name were accepted")
+	}
+	if c, err := ParseConfig([]string{"-vault-dir", "/a", "/b"}, env(nil)); err != nil || len(c.Vaults) != 2 {
+		t.Errorf("-vault-dir with a positional vault: %+v, %v", c, err)
+	}
+}

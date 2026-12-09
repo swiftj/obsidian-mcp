@@ -12,6 +12,43 @@ import (
 	"github.com/swiftj/obsidian-mcp/vault/props"
 )
 
+// ErrorKind names the class of a library error from a tool: conflict,
+// etag_required, not_found, path, ambiguous, edit, property, canvas, base or
+// other.
+func ErrorKind(err error) string {
+	var (
+		conflict *vault.ConflictError
+		notFound *vault.NotFoundError
+		pathErr  *vault.PathError
+		ambig    *links.AmbiguousError
+		editErr  *vault.EditError
+		propErr  *props.Error
+		canvErr  *canvas.Error
+		baseErr  *bases.Error
+	)
+	switch {
+	case errors.As(err, &conflict):
+		return "conflict"
+	case errors.Is(err, vault.ErrETagRequired):
+		return "etag_required"
+	case errors.As(err, &notFound):
+		return "not_found"
+	case errors.As(err, &pathErr):
+		return "path"
+	case errors.As(err, &ambig):
+		return "ambiguous"
+	case errors.As(err, &editErr):
+		return "edit"
+	case errors.As(err, &propErr):
+		return "property"
+	case errors.As(err, &canvErr):
+		return "canvas"
+	case errors.As(err, &baseErr):
+		return "base"
+	}
+	return "other"
+}
+
 // toolError turns a library error into a tool error with an actionable hint
 // (X-SRV-10). The SDK returns it as a result with isError set.
 func toolError(err error) error {

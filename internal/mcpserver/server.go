@@ -35,6 +35,8 @@ type Server struct {
 	journal *vault.Journal
 	vaults  []*vaultState
 	mcp     *mcp.Server
+	names   []string // tool names, in registration order
+	onError func(tool string, err error)
 }
 
 type vaultState struct {
@@ -78,16 +80,33 @@ func New(ctx context.Context, cfg *Config, log *slog.Logger, version string) (*S
 			search: search.New(v, search.Options{Logger: log}),
 		})
 	}
+	s.register(version)
+	return s, nil
+}
+
+// register creates the SDK server and its tools.
+func (s *Server) register(version string) {
 	s.mcp = mcp.NewServer(&mcp.Implementation{Name: "obs-mcp", Version: version}, &mcp.ServerOptions{Instructions: Instructions})
 	s.mcp.AddReceivingMiddleware(s.logCalls)
 	s.addReadTools()
 	s.addCanvasTools()
-	if !cfg.ReadOnly {
+	if !s.cfg.ReadOnly {
 		s.addWriteTools()
 		s.addOrganizeTools()
 	}
-	return s, nil
 }
+
+// ToolNames returns the name of every tool, including the write tools a
+// read-only server leaves out.
+func ToolNames() []string {
+	s := &Server{cfg: &Config{}, log: slog.New(slog.DiscardHandler)}
+	s.register("")
+	return s.names
+}
+
+// OnToolError sets f to receive the library error behind each failed tool
+// call, before it becomes text. Callers branch on it with errors.As.
+func (s *Server) OnToolError(f func(tool string, err error)) { s.onError = f }
 
 // MCP returns the SDK server, for Run or Connect.
 func (s *Server) MCP() *mcp.Server { return s.mcp }
@@ -106,6 +125,9 @@ func (s *Server) Close() error {
 
 // vault returns the named vault, or the first one for "" (X-SRV-09).
 func (s *Server) vault(name string) (*vaultState, error) {
+	if len(s.vaults) == 0 {
+		return nil, errors.New("no vault is configured")
+	}
 	if name == "" {
 		return s.vaults[0], nil
 	}
@@ -152,15 +174,22 @@ func annotations(k kind) *mcp.ToolAnnotations {
 
 func addTool[In vaultNamer, Out any](s *Server, name, desc string, k kind, h handler[In, Out]) {
 	t := &mcp.Tool{Name: name, Description: desc, Annotations: annotations(k)}
+	s.names = append(s.names, name)
+	fail := func(err error) error {
+		if s.onError != nil {
+			s.onError(name, err)
+		}
+		return toolError(err)
+	}
 	mcp.AddTool(s.mcp, t, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
 		var zero Out
 		vs, err := s.vault(in.vaultName())
 		if err != nil {
-			return nil, zero, err
+			return nil, zero, fail(err)
 		}
 		text, res, err := h(ctx, vs, in)
 		if err != nil {
-			return nil, zero, toolError(err)
+			return nil, zero, fail(err)
 		}
 		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}, res, nil
 	})
