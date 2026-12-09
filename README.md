@@ -101,6 +101,7 @@ echo '{"path":"Projects/Idea.md"}' | obs-mcp call read_note --input -
 The binary carries a skill, `obsidian-cli`, that teaches an agent to use these commands: how to find the vault, the read-etag-edit loop, JSON output and exit codes, dry runs, link-safe moves and undo. Install it once and you don't need to describe the commands in a `CLAUDE.md` or `AGENTS.md`:
 
 ```sh
+obs-mcp skill install all                    # every agent below that is on this machine
 obs-mcp skill install                        # Claude Code: ~/.claude/skills
 obs-mcp skill install codex                  # Codex: ~/.codex/skills
 obs-mcp skill install agy                    # Antigravity: ~/.gemini/antigravity/skills
