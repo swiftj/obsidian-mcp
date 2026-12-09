@@ -2,9 +2,12 @@ package vault
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -124,4 +127,108 @@ func TestDefaultJournalDir(t *testing.T) {
 	if !strings.HasSuffix(d, filepath.Join(".local", "state", "obs-mcp", "journal")) {
 		t.Errorf("V-JRN-01 default journal dir = %s", d)
 	}
+}
+
+// recordMany records n replace entries whose data and ETagBefore both carry
+// tag, so a merged or half-written entry shows up as a mismatch.
+func recordMany(t *testing.T, j *Journal, v *Vault, tag string, n int) {
+	t.Helper()
+	for i := range n {
+		mark := fmt.Sprintf("%s-%d", tag, i)
+		if _, err := j.record(v, JournalEntry{Op: "replace", Path: "Other.md", ETagBefore: mark}, []byte(mark)); err != nil {
+			t.Error(err)
+			return
+		}
+	}
+}
+
+// checkJournal asserts the journal holds exactly want entries, each with the
+// data it was recorded with.
+func checkJournal(t *testing.T, j *Journal, v *Vault, want int) {
+	t.Helper()
+	ents, err := j.Entries(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ents) != want {
+		t.Fatalf("entries = %d, want %d", len(ents), want)
+	}
+	seen := map[string]bool{}
+	for _, e := range ents {
+		if seen[e.ETagBefore] {
+			t.Errorf("entry %s recorded twice", e.ETagBefore)
+		}
+		seen[e.ETagBefore] = true
+		data, err := j.Data(v, e.ID)
+		if err != nil || string(data) != e.ETagBefore {
+			t.Errorf("entry %s holds %q (%v)", e.ETagBefore, data, err)
+		}
+	}
+}
+
+func TestJournalSharedHandles(t *testing.T) {
+	// V-JRN-04: two handles on one journal folder, as two processes have,
+	// neither lose nor merge entries.
+	jdir := filepath.Join(t.TempDir(), "journal")
+	v, _ := openBasic(t, Options{})
+	const writers, each = 4, 25
+	var wg sync.WaitGroup
+	for w := range writers {
+		j, err := OpenJournal(jdir, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = j.Close() })
+		wg.Go(func() { recordMany(t, j, v, fmt.Sprintf("w%d", w), each) })
+	}
+	wg.Wait()
+	j, err := OpenJournal(jdir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = j.Close() })
+	checkJournal(t, j, v, writers*each)
+}
+
+func TestJournalSharedProcesses(t *testing.T) {
+	// V-JRN-04: separate processes share one journal folder safely. The
+	// children are this test binary, re-run as journal writers.
+	if tag := os.Getenv("OBS_MCP_TEST_JOURNAL_WRITER"); tag != "" {
+		v, err := Open(context.Background(), os.Getenv("OBS_MCP_TEST_VAULT"), Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		j, err := OpenJournal(os.Getenv("OBS_MCP_TEST_JOURNAL"), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		recordMany(t, j, v, tag, 25)
+		_ = j.Close()
+		return
+	}
+	jdir := filepath.Join(t.TempDir(), "journal")
+	v, dir := openBasic(t, Options{})
+	const procs = 3
+	cmds := make([]*exec.Cmd, procs)
+	for i := range cmds {
+		c := exec.Command(os.Args[0], "-test.run=^TestJournalSharedProcesses$")
+		c.Env = append(os.Environ(),
+			fmt.Sprintf("OBS_MCP_TEST_JOURNAL_WRITER=p%d", i),
+			"OBS_MCP_TEST_VAULT="+dir, "OBS_MCP_TEST_JOURNAL="+jdir)
+		if err := c.Start(); err != nil {
+			t.Fatal(err)
+		}
+		cmds[i] = c
+	}
+	for _, c := range cmds {
+		if err := c.Wait(); err != nil {
+			t.Fatalf("writer process: %v", err)
+		}
+	}
+	j, err := OpenJournal(jdir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = j.Close() })
+	checkJournal(t, j, v, procs*25)
 }

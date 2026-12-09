@@ -36,6 +36,9 @@ type Journal struct {
 	cap  int64
 	mu   sync.Mutex
 	seq  uint64
+	// lockf is flocked around every operation, so several processes can
+	// share one journal folder (V-JRN-04).
+	lockf *os.File
 }
 
 // JournalEntry describes one recorded change.
@@ -60,18 +63,41 @@ func OpenJournal(dir string, capBytes int64) (*Journal, error) {
 	if capBytes <= 0 {
 		capBytes = DefaultJournalCap
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil { //nolint:gosec // the journal folder is the owner's setting
 		return nil, fmt.Errorf("vault: journal: %w", err)
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, fmt.Errorf("vault: journal: %w", err)
 	}
-	return &Journal{root: root, cap: capBytes}, nil
+	lockf, err := root.OpenFile(journalLockName, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		_ = root.Close()
+		return nil, fmt.Errorf("vault: journal: %w", err)
+	}
+	return &Journal{root: root, cap: capBytes, lockf: lockf}, nil
 }
 
-// Close releases the journal's folder handle.
-func (j *Journal) Close() error { return j.root.Close() }
+// journalLockName is the lock file in the journal folder. Entries live in
+// folders, so listings skip it.
+const journalLockName = "lock"
+
+// Close releases the journal's lock file and folder handle.
+func (j *Journal) Close() error {
+	return errors.Join(j.lockf.Close(), j.root.Close())
+}
+
+// lock takes the journal for this goroutine and this process. Other
+// processes using the same folder wait in flockFile.
+func (j *Journal) lock() {
+	j.mu.Lock()
+	flockFile(j.lockf)
+}
+
+func (j *Journal) unlock() {
+	funlockFile(j.lockf)
+	j.mu.Unlock()
+}
 
 // vaultKey names a vault's journal folder: its name plus a hash of its
 // absolute path, so two vaults with the same name don't mix.
@@ -89,16 +115,29 @@ func vaultKey(v *Vault) string {
 // record stores e and the previous bytes, then prunes. It returns the
 // entry's folder so a failed change can drop it again.
 func (j *Journal) record(v *Vault, e JournalEntry, before []byte) (string, error) {
-	j.mu.Lock()
-	defer j.mu.Unlock()
-	j.seq++
+	j.lock()
+	defer j.unlock()
 	e.Vault = v.name
 	e.Time = time.Now().UTC()
-	e.ID = fmt.Sprintf("%020d-%06d", e.Time.UnixNano(), j.seq%1_000_000)
 	e.HasData = before != nil
-	dir := path.Join(vaultKey(v), e.ID)
-	if err := j.root.MkdirAll(dir, 0o700); err != nil {
+	key := vaultKey(v)
+	if err := j.root.MkdirAll(key, 0o700); err != nil {
 		return "", fmt.Errorf("vault: journal: %w", err)
+	}
+	// Mkdir, not MkdirAll: an ID another process already took is never
+	// reused, so two changes can't share an entry.
+	var dir string
+	for {
+		j.seq++
+		e.ID = fmt.Sprintf("%020d-%06d", e.Time.UnixNano(), j.seq%1_000_000)
+		dir = path.Join(key, e.ID)
+		err := j.root.Mkdir(dir, 0o700)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return "", fmt.Errorf("vault: journal: %w", err)
+		}
 	}
 	meta, err := json.MarshalIndent(e, "", "  ")
 	if err != nil {
@@ -122,8 +161,8 @@ func (j *Journal) record(v *Vault, e JournalEntry, before []byte) (string, error
 
 // drop removes an entry recorded for a change that then failed.
 func (j *Journal) drop(dir string) {
-	j.mu.Lock()
-	defer j.mu.Unlock()
+	j.lock()
+	defer j.unlock()
 	_ = j.root.RemoveAll(dir)
 }
 
@@ -175,7 +214,7 @@ func (j *Journal) entryDirs(vaultKey string) ([]entryDir, error) {
 }
 
 // prune removes the oldest entries, across all vaults, until the journal is
-// within its cap. The caller holds j.mu.
+// within its cap. The caller holds the journal lock.
 func (j *Journal) prune() error {
 	ents, err := j.entryDirs("")
 	if err != nil {
@@ -196,8 +235,8 @@ func (j *Journal) prune() error {
 
 // Entries returns v's journal entries, newest first.
 func (j *Journal) Entries(v *Vault) ([]JournalEntry, error) {
-	j.mu.Lock()
-	defer j.mu.Unlock()
+	j.lock()
+	defer j.unlock()
 	dirs, err := j.entryDirs(vaultKey(v))
 	if err != nil {
 		return nil, fmt.Errorf("vault: journal: %w", err)
@@ -221,6 +260,8 @@ func (j *Journal) Data(v *Vault, id string) ([]byte, error) {
 	if strings.ContainsAny(id, "/\\") || id == "" || id[0] == '.' {
 		return nil, fmt.Errorf("vault: journal: bad entry id %q", id)
 	}
+	j.lock()
+	defer j.unlock()
 	b, err := j.root.ReadFile(path.Join(vaultKey(v), id, "data"))
 	if err != nil {
 		return nil, fmt.Errorf("vault: journal: %w", err)
