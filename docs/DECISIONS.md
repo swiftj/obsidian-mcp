@@ -517,3 +517,23 @@ The dependency is added in Phase 2, not before.
 - **Unsigned:** no Apple Developer ID signing or notarisation. Go's linker ad-hoc signs darwin/arm64 binaries, which Apple silicon requires. A browser download is quarantined by macOS, so the README installs with `curl` and gives the `xattr` fix.
 - **Assets:** `obs-mcp-<os>-<arch>.tar.gz` for the three targets, the `.mcpb`, the plugin zip and `SHA256SUMS`. Names carry no version, so `releases/latest/download/<name>` is a stable address.
 - **Version:** the extension, plugin and binary are now 0.3.0.
+
+## D-017 A skill inside the binary (2026-12-09)
+
+**What** (X-CLI-06) [owner decision]
+- The `obsidian-cli` skill teaches an agent to use the commands, so nobody has to describe them in a `CLAUDE.md`.
+- It is embedded in the binary from `plugin/cli/skills/obsidian-cli/SKILL.md`. `obs-mcp skill install` writes it to `~/.claude/skills`, or to `--dir`; `obs-mcp skill` prints it.
+
+**Why inside the binary**
+- People who install with `curl` have only the binary, with no repository to copy a skill from.
+- The skill always matches the commands of the binary that wrote it. Running `skill install` again after an upgrade replaces the old copy.
+
+**Why one skill, apart from the plugin's three**
+- The three plugin skills name MCP tools and their arguments. A shell agent needs commands, flags, stdin, `--json` and exit codes, and may have none of the other three installed, so this one stands alone. It repeats the safety rules and the edit loop, and sends the agent to `obs-mcp help` for details.
+- It is not in the Cowork plugin zip. Cowork gets the tools from the Desktop extension, and a skill for a command it may not be able to run would mislead it.
+
+**Kept honest by tests**
+- Every `obs-mcp ...` line in the skill is parsed against the real command's flags, and every command or flag named in its text must exist.
+- That test found a parser fault on its first run: an argument such as `'- Talked to Sam'` was read as a flag. Now only a word shaped like `-name`, `--name` or `--name=value` is a flag, so list items and negative numbers are arguments.
+
+**Version:** the extension, plugin and binary are now 0.3.1.
