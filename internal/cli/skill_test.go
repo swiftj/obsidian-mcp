@@ -75,6 +75,35 @@ func TestSkillCommand(t *testing.T) {
 	if r := h.run("", "skill", "install", "codex", "--dir", dir); r.code != ExitUsage {
 		t.Errorf("agent and --dir: %+v", r)
 	}
+	// all installs for the agents whose folders exist, and skips the rest.
+	home = t.TempDir()
+	h.env["HOME"] = home
+	delete(h.env, "CODEX_HOME")
+	if r := h.run("", "skill", "install", "all"); r.code != ExitFailed || !strings.Contains(r.stderr, "name an agent") {
+		t.Errorf("all with no agents: %+v", r)
+	}
+	for _, d := range []string{".claude", filepath.Join(".gemini", "antigravity")} {
+		if err := os.MkdirAll(filepath.Join(home, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := h.run("", "skill", "install", "all")
+	if r.code != 0 || !strings.Contains(r.stdout, "Claude Code: Installed") ||
+		!strings.Contains(r.stdout, "Antigravity: Installed") || !strings.Contains(r.stdout, "Codex: not found") {
+		t.Errorf("all: %+v", r)
+	}
+	for d, want := range map[string]bool{".claude/skills": true, ".gemini/antigravity/skills": true, ".codex/skills": false} {
+		_, err := os.Stat(filepath.Join(home, filepath.FromSlash(d), "obsidian-cli", "SKILL.md"))
+		if (err == nil) != want {
+			t.Errorf("all: %s installed = %v; want %v", d, err == nil, want)
+		}
+	}
+	if r := h.run("", "skill", "install", "ALL"); r.code != 0 || strings.Count(r.stdout, "already up to date") != 2 {
+		t.Errorf("all again: %+v", r)
+	}
+	if r := h.run("", "skill", "install", "all", "--dir", dir); r.code != ExitUsage {
+		t.Errorf("all and --dir: %+v", r)
+	}
 	if !IsCommand("skill") {
 		t.Error("skill is not a command")
 	}

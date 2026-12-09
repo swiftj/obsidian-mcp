@@ -22,6 +22,13 @@ var skillAgents = map[string][]string{
 	"antigravity": {".gemini", "antigravity", "skills"},
 }
 
+// skillOrder lists the agents that "all" looks for.
+var skillOrder = []struct{ name, title string }{
+	{"claude", "Claude Code"},
+	{"codex", "Codex"},
+	{"agy", "Antigravity"},
+}
+
 // skillDir is the skills folder of the named agent.
 func (c *runner) skillDir(agent string) (string, error) {
 	if agent == "codex" {
@@ -46,7 +53,8 @@ func (c *runner) skill(args []string) error {
 	const usage = "usage: obs-mcp skill                          print the skill\n" +
 		"       obs-mcp skill install [AGENT] [--dir DIR]\n" +
 		"         AGENT  claude (default; ~/.claude/skills), codex (~/.codex/skills)\n" +
-		"                or agy (Antigravity; ~/.gemini/antigravity/skills)\n" +
+		"                agy (Antigravity; ~/.gemini/antigravity/skills), or\n" +
+		"                all: each of those found on this machine\n" +
 		"         --dir  any other skills folder; writes DIR/" + cliskill.Name + "/SKILL.md"
 	if len(args) == 0 {
 		_, err := c.env.Stdout.Write(cliskill.Skill)
@@ -66,7 +74,7 @@ func (c *runner) skill(args []string) error {
 			dir = args[i]
 		case strings.HasPrefix(a, "--dir="):
 			dir = strings.TrimPrefix(a, "--dir=")
-		case agent == "" && skillAgents[strings.ToLower(a)] != nil:
+		case agent == "" && (strings.EqualFold(a, "all") || skillAgents[strings.ToLower(a)] != nil):
 			agent = strings.ToLower(a)
 		default:
 			return usagef("unexpected argument %q\n%s", a, usage)
@@ -74,6 +82,9 @@ func (c *runner) skill(args []string) error {
 	}
 	if dir != "" && agent != "" {
 		return usagef("give an agent or --dir, not both\n%s", usage)
+	}
+	if agent == "all" {
+		return c.installAll()
 	}
 	if dir == "" {
 		if agent == "" {
@@ -85,6 +96,40 @@ func (c *runner) skill(args []string) error {
 		}
 		dir = d
 	}
+	return c.installSkill(dir)
+}
+
+// installAll installs the skill for every agent found on this machine: one
+// whose own folder, the parent of its skills folder, exists.
+func (c *runner) installAll() error {
+	found := 0
+	for _, a := range skillOrder {
+		dir, err := c.skillDir(a.name)
+		if err != nil {
+			return err
+		}
+		if st, err := os.Stat(filepath.Dir(dir)); err != nil || !st.IsDir() {
+			if _, err := fmt.Fprintf(c.env.Stdout, "%s: not found (%s), skipped.\n", a.title, filepath.Dir(dir)); err != nil {
+				return err
+			}
+			continue
+		}
+		found++
+		if _, err := fmt.Fprintf(c.env.Stdout, "%s: ", a.title); err != nil {
+			return err
+		}
+		if err := c.installSkill(dir); err != nil {
+			return err
+		}
+	}
+	if found == 0 {
+		return errors.New("found no Claude Code, Codex or Antigravity folder; name an agent (obs-mcp skill install claude) or pass --dir")
+	}
+	return nil
+}
+
+// installSkill writes the skill to dir/<name>/SKILL.md.
+func (c *runner) installSkill(dir string) error {
 	file := filepath.Join(dir, cliskill.Name, "SKILL.md")
 	old, err := os.ReadFile(file) //nolint:gosec // the skills folder the caller named
 	verb := "Updated"
