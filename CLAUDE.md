@@ -158,6 +158,7 @@ vault/bases/           .base YAML types, validation, edits
 vault/search/          full-text index (BM25), filters (tag, property, path, date)
 vault/daily/           daily-notes + templates (core-plugin semantics)
 internal/mcpserver/    tools, config, output, path policy
+internal/cli/          every tool as a terminal command (Phase 8)
 internal/obscli/       optional Obsidian CLI backend (Phase 6)
 internal/testutil/     fixture vaults, golden helpers
 testdata/vaults/       small hand-made vaults (made-up content only)
@@ -189,6 +190,7 @@ CGO_ENABLED=0 GOOS=<os> GOARCH=<arch> \
 | `make test-obsidian` | `-tags obsidian`: probes and end-to-end tests against a real Obsidian install via the CLI (opt-in; skips if the CLI is missing) |
 | `make build` / `make verify-static` | cross-compile, then verify |
 | `make mcpb` / `make plugin` | pack the Desktop extension and zip the Cowork plugin |
+| `make release-dist` / `make release` | build the release assets, then publish them as a GitHub release (owner authorises each release) |
 
 Run `make lint test` before every commit.
 
@@ -359,6 +361,7 @@ Run `make lint test` before every commit.
 5. **Organise.** Link-aware rename and move (notes and folders), `rename_heading`, `rename_tag`, `rename_property`, daily notes, templates, attachments, undo.
 6. **Canvas and Bases** (structured edit and validation), plus the optional Obsidian CLI backend for `query_base` and cross-checks.
 7. **Packaging.** `.mcpb`, Cowork plugin, skills and README with install steps.
+8. **Command line and releases.** Every tool as a command of the same binary (`obs-mcp read-note ...`, `obs-mcp call TOOL`), with `obs-mcp serve` for MCP; a journal safe across processes; GitHub releases from `make release` (D-016).
 
 ## Open questions for the owner (ask in Phase 0)
 

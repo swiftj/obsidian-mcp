@@ -474,3 +474,46 @@ The dependency is added in Phase 2, not before.
 - **Undo:** writing journaled binary bytes back is allowed only inside `Undo`, through `applyOpts.allowAttachments`, and only for attachment kinds. No tool can write binary through `Apply`.
 - **Error hint:** the stale-etag hint now names `get_note_info` for attachments, because `read_note` reads only text.
 - **Version:** the extension and plugin are now 0.2.0.
+
+## D-016 Phase 8 choices: command line and releases (2026-12-09)
+
+**Why a command line**
+- **The trigger:** tool calls from claude.ai chats that run tools through Claude Desktop timed out after four minutes. Desktop's logs for 2026-11-02 and 2026-11-04 showed the calls never reached the server: it answered every call it received within 320 ms, while the websocket bridge between claude.ai and Desktop dropped many times.
+- **What the CLI gives:** an agent with a local shell, such as Claude Code, runs the tools with no bridge, no Desktop and no tool schemas held in context.
+
+**How commands run** (X-CLI-01) [policy]
+- **In-process MCP client.** A command starts the server in its own process, connects the SDK's client over `mcp.NewInMemoryTransports`, and calls the tool. Schema validation, defaults, handlers and error hints are the server's own, so a command can't drift from its tool, and a new tool is a command with no extra code.
+- **Rejected:** calling the handlers directly. It would have needed a second decoding and validation path beside the SDK's.
+- **Flags** come from each tool's input schema: text, numbers, bare booleans, repeatable text lists, and JSON for objects. Arguments without a flag fill the required text parameters in schema order, which is the input struct's field order (`edit-note PATH ETAG`). A value of `-` is read from stdin, once per command.
+- **Flag parser:** hand-written, about 100 lines. The standard `flag` package stops at the first argument that isn't a flag, and a CLI library would be a dependency for little gain.
+- **`call`** takes exactly the MCP input, for agents that already have it as JSON.
+- **Help needs no vault:** help and `tools` read the tool list from a server with no vaults.
+
+**Output and exit codes** (X-CLI-02) [policy]
+- Text is the tool's own text, with note content still inside its `<<<NOTE-CONTENT>>>` markers, so the untrusted-content rule holds for shell agents too.
+- The exit code comes from the typed library error, passed to the CLI by `Server.OnToolError` before it becomes text. A failed call the handler never saw was refused by the input schema: exit 2.
+- A missing etag is a usage error (2); a stale one is a conflict (3).
+
+**Vaults** (X-CLI-03) [policy]
+- Order: `-vault-dir`, `OBS_MCP_VAULTS`, then the nearest folder at or above the working directory that holds `.obsidian`.
+- Discovery looks for `.obsidian` only. A vault with a renamed config folder must be named with `-vault-dir` or `OBS_MCP_VAULTS`.
+
+**Serving** (X-CLI-04) [policy]
+- `serve` is the documented form. The older `obs-mcp VAULT...` still serves, so the Desktop manifest and existing configs didn't change.
+- A first argument that is a command name is a command. A vault folder with a tool's name, given as a bare relative name, therefore needs `serve` or `./name`. Whatever follows `--` is always a vault; Desktop's manifest passes `--` (D-014).
+
+**Journal shared by processes** (V-JRN-04)
+- **What was wrong:** the journal's lock was a mutex, so it protected one process only. A command can run while Desktop's server is up, and both write to `~/.local/state/obs-mcp/journal`.
+- **Fix:** every journal operation also holds `flock` on `<journal>/lock`. Entry folders are made with `Mkdir`, so an ID is never reused.
+- **Notes themselves** were already safe across processes: etag checks and atomic renames.
+- **Platforms:** `flock` lives in a `unix` build file. There is no Windows path, as CLAUDE.md requires. On a filesystem without `flock`, the journal falls back to its in-process lock.
+- **Undo across processes:** `undo_last_write` reverses the newest journal entry whichever process wrote it, so a command can undo a change Claude Desktop made, and the reverse.
+
+**Performance**
+- Each command builds its indexes from scratch. On a generated 10,000-note vault (39 MB) on Apple silicon: reads and listings 0.04 s, backlinks and orphans 0.6 s, search and tags 1.1 s. No index is kept on disk.
+
+**Releases** (X-PLUG-10) [owner decision]
+- **Local:** `make release` builds, verifies and publishes with `gh`. No CI workflow.
+- **Unsigned:** no Apple Developer ID signing or notarisation. Go's linker ad-hoc signs darwin/arm64 binaries, which Apple silicon requires. A browser download is quarantined by macOS, so the README installs with `curl` and gives the `xattr` fix.
+- **Assets:** `obs-mcp-<os>-<arch>.tar.gz` for the three targets, the `.mcpb`, the plugin zip and `SHA256SUMS`. Names carry no version, so `releases/latest/download/<name>` is a stable address.
+- **Version:** the extension, plugin and binary are now 0.3.0.

@@ -31,6 +31,7 @@ Each requirement is a single line:
 | `C` | canvas |
 | `B` | bases |
 | `X` | MCP server |
+| `X-CLI` | command line |
 | `X-PLUG` | packaging |
 
 ---
@@ -84,6 +85,7 @@ Each requirement is a single line:
 - **V-JRN-01** `p1` The journal is on by default. It keeps the previous bytes of every overwrite, move and delete in `~/.local/state/obs-mcp/journal`, outside the vault. `OBS_MCP_JOURNAL` can turn it off or set the path. ⟨CLAUDE.md §2; DECISIONS D-001⟩
 - **V-JRN-02** `p1` The journal is capped at 500 MB by default, and the oldest entries are pruned first. ⟨DECISIONS D-001⟩
 - **V-JRN-03** `p5` Undo restores the state from before the last journaled write. Its dry run shows the diff. Undo itself goes through the etag check. ⟨CLAUDE.md §Tools⟩
+- **V-JRN-04** `p8` Several processes can use one journal folder at once: every journal operation holds a file lock on it, and no entry is lost, merged or shared. ⟨DECISIONS D-016⟩
 
 ### Vault configuration
 - **V-CFG-01** `p1` These `app.json` keys are read: `newLinkFormat`, `useMarkdownLinks`, `alwaysUpdateLinks`, `newFileLocation`, `newFileFolderPath`, `attachmentFolderPath`, `userIgnoreFilters`. Obsidian writes only keys changed from the default. Missing keys take the defaults observed in D-006: `shortest`, `false`, `false`, `root`, `/`, `/`, none. ⟨settings.md §Files and links⟩ [probed D-006]
@@ -222,6 +224,14 @@ Each requirement is a single line:
 - **X-TOOL-10** `p5` `attach_file`, `replace_attachment` (D-015) and `undo_last_write`. ⟨CLAUDE.md §Tools⟩
 - **X-TOOL-11** `p6` Canvas and Bases tools: `read_canvas`, `edit_canvas`, `create_canvas`, `read_base`, `create_base`, `edit_base` (D-013). ⟨CLAUDE.md §Tools⟩
 
+## X-CLI: Command line
+
+- **X-CLI-01** `p8` Every MCP tool is also a command of the same binary, named in kebab-case or as the tool. Its flags come from the tool's input schema, `call TOOL` takes the tool's MCP input as JSON, and `tools --json` lists the schemas. A command goes through the same server code as an MCP call, so it validates and behaves the same. ⟨DECISIONS D-016⟩
+- **X-CLI-02** `p8` A command prints the tool's text, or its structured result with `--json`, on stdout. A failure goes to stderr, or to stdout as `{"error", "kind"}` with `--json`. Exit codes: 0 success, 1 tool failure, 2 usage or invalid arguments, 3 conflict, 4 not found, 5 refused by the sandbox. ⟨DECISIONS D-016⟩
+- **X-CLI-03** `p8` A command takes its vaults from `-vault-dir`, then `OBS_MCP_VAULTS`, then the folder holding `.obsidian` at or above the working directory. With none, it fails and says so. ⟨DECISIONS D-016⟩
+- **X-CLI-04** `p8` `obs-mcp serve VAULT...` and the older `obs-mcp VAULT...` both serve MCP over stdio, with only the protocol on stdout. Whatever follows `--` is a vault. A command runs once and exits. ⟨DECISIONS D-016⟩
+- **X-CLI-05** `p8` Read-only mode and the deny list bind commands as they bind the server: read-only offers no write command. ⟨CLAUDE.md §6⟩
+
 ## X-PLUG: Packaging
 
 - **X-PLUG-01** `p7` The `.mcpb` manifest sets `manifest_version` `"0.3"`, `server.type` `binary`, `entry_point` `server/obs-mcp`, `mcp_config.command` `${__dirname}/server/obs-mcp`, and `compatibility.platforms` `["darwin"]`. ⟨CLAUDE.md §Packaging⟩
@@ -233,6 +243,7 @@ Each requirement is a single line:
 - **X-PLUG-07** `p7` The plugin has no top-level `bin/`. ⟨CLAUDE.md §Packaging⟩
 - **X-PLUG-08** `p7` Each skill is ≤200 lines. Frontmatter `name` equals the folder name (lowercase with hyphens, ≤64 characters), and `description` is ≤1024 characters. ⟨CLAUDE.md §Packaging⟩
 - **X-PLUG-09** `p7` Only `dist/obs-mcp-darwin-arm64.mcpb` is built. `verify-static` unzips it and checks the binary inside. ⟨CLAUDE.md §Packaging, §Build⟩
+- **X-PLUG-10** `p8` `make release-dist` builds the release assets: a tarball of `obs-mcp` for each target, the Desktop extension, the skills plugin and `SHA256SUMS`. `make release` publishes them as the GitHub release `v<manifest version>`, and only from a clean, pushed `main` with release notes in `docs/releases/`. ⟨DECISIONS D-016⟩
 
 ---
 
