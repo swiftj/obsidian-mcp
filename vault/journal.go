@@ -39,6 +39,9 @@ type Journal struct {
 	// lockf is flocked around every operation, so several processes can
 	// share one journal folder (V-JRN-04).
 	lockf *os.File
+	// open, when set, opens the folder on first use (V-JRN-05).
+	open   func() (*Journal, error)
+	openMu sync.Mutex
 }
 
 // JournalEntry describes one recorded change.
@@ -78,20 +81,77 @@ func OpenJournal(dir string, capBytes int64) (*Journal, error) {
 	return &Journal{root: root, cap: capBytes, lockf: lockf}, nil
 }
 
+// LazyJournal returns a journal whose folder is opened by open the first
+// time a change is recorded or undone, so reading a vault never needs the
+// journal folder (V-JRN-05). A failed open is tried again on the next use.
+func LazyJournal(open func() (*Journal, error)) *Journal {
+	return &Journal{open: open}
+}
+
+// TempJournalDir returns the fallback journal folder in the system temp
+// folder, named for the user so that users of a shared temp folder don't
+// meet.
+func TempJournalDir() string {
+	return filepath.Join(os.TempDir(), fmt.Sprintf("obs-mcp-journal-%d", os.Getuid()))
+}
+
+// OpenTempJournal opens the journal in TempJournalDir. It refuses a folder
+// that is a link, belongs to someone else or is open to other users, since
+// the journal holds note text.
+func OpenTempJournal(capBytes int64) (*Journal, error) {
+	dir := TempJournalDir()
+	if err := os.Mkdir(dir, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
+		return nil, fmt.Errorf("vault: journal: %w", err)
+	}
+	if err := checkPrivateDir(dir); err != nil {
+		return nil, fmt.Errorf("vault: journal: %w", err)
+	}
+	return OpenJournal(dir, capBytes)
+}
+
+// ensure opens a lazy journal's folder.
+func (j *Journal) ensure() error {
+	j.openMu.Lock()
+	defer j.openMu.Unlock()
+	if j.root != nil {
+		return nil
+	}
+	if j.open == nil {
+		return errors.New("vault: journal: closed")
+	}
+	o, err := j.open()
+	if err != nil {
+		return err
+	}
+	j.root, j.cap, j.lockf = o.root, o.cap, o.lockf
+	return nil
+}
+
 // journalLockName is the lock file in the journal folder. Entries live in
 // folders, so listings skip it.
 const journalLockName = "lock"
 
 // Close releases the journal's lock file and folder handle.
 func (j *Journal) Close() error {
+	j.openMu.Lock()
+	defer j.openMu.Unlock()
+	j.open = nil
+	if j.root == nil {
+		return nil // a lazy journal that was never used
+	}
 	return errors.Join(j.lockf.Close(), j.root.Close())
 }
 
 // lock takes the journal for this goroutine and this process. Other
-// processes using the same folder wait in flockFile.
-func (j *Journal) lock() {
+// processes using the same folder wait in flockFile. It opens a lazy
+// journal first; after an error the journal is not locked.
+func (j *Journal) lock() error {
+	if err := j.ensure(); err != nil {
+		return err
+	}
 	j.mu.Lock()
 	flockFile(j.lockf)
+	return nil
 }
 
 func (j *Journal) unlock() {
@@ -115,7 +175,9 @@ func vaultKey(v *Vault) string {
 // record stores e and the previous bytes, then prunes. It returns the
 // entry's folder so a failed change can drop it again.
 func (j *Journal) record(v *Vault, e JournalEntry, before []byte) (string, error) {
-	j.lock()
+	if err := j.lock(); err != nil {
+		return "", err
+	}
 	defer j.unlock()
 	e.Vault = v.name
 	e.Time = time.Now().UTC()
@@ -161,7 +223,9 @@ func (j *Journal) record(v *Vault, e JournalEntry, before []byte) (string, error
 
 // drop removes an entry recorded for a change that then failed.
 func (j *Journal) drop(dir string) {
-	j.lock()
+	if j.lock() != nil {
+		return
+	}
 	defer j.unlock()
 	_ = j.root.RemoveAll(dir)
 }
@@ -235,7 +299,9 @@ func (j *Journal) prune() error {
 
 // Entries returns v's journal entries, newest first.
 func (j *Journal) Entries(v *Vault) ([]JournalEntry, error) {
-	j.lock()
+	if err := j.lock(); err != nil {
+		return nil, err
+	}
 	defer j.unlock()
 	dirs, err := j.entryDirs(vaultKey(v))
 	if err != nil {
@@ -260,7 +326,9 @@ func (j *Journal) Data(v *Vault, id string) ([]byte, error) {
 	if strings.ContainsAny(id, "/\\") || id == "" || id[0] == '.' {
 		return nil, fmt.Errorf("vault: journal: bad entry id %q", id)
 	}
-	j.lock()
+	if err := j.lock(); err != nil {
+		return nil, err
+	}
 	defer j.unlock()
 	b, err := j.root.ReadFile(path.Join(vaultKey(v), id, "data"))
 	if err != nil {

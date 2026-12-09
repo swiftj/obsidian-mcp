@@ -232,3 +232,107 @@ func TestJournalSharedProcesses(t *testing.T) {
 	t.Cleanup(func() { _ = j.Close() })
 	checkJournal(t, j, v, procs*25)
 }
+
+func TestLazyJournal(t *testing.T) {
+	// V-JRN-05: the journal folder is opened by the first change, never by
+	// reading, and a journal that can't be opened stops the change.
+	ctx := context.Background()
+	jdir := filepath.Join(t.TempDir(), "journal")
+	opens, fail := 0, true
+	j := LazyJournal(func() (*Journal, error) {
+		opens++
+		if fail {
+			return nil, fmt.Errorf("no journal today")
+		}
+		return OpenJournal(jdir, 0)
+	})
+	v, dir := openBasic(t, Options{Journal: j})
+	f := mustRead(t, v, "Other.md")
+	for _, err := range v.List(ctx, "", true) {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if opens != 0 {
+		t.Fatalf("V-JRN-05 reading opened the journal %d times", opens)
+	}
+	if _, err := os.Stat(jdir); err == nil {
+		t.Fatal("V-JRN-05 reading created the journal folder")
+	}
+
+	// A change with no journal is refused and leaves the file alone.
+	_, err := v.Replace(ctx, "Other.md", []byte("v2\n"), f.ETag, WriteOptions{})
+	if err == nil || !strings.Contains(err.Error(), "no journal today") {
+		t.Fatalf("V-JRN-05 replace with a broken journal: %v", err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dir, "Other.md")); string(got) != string(f.Data) {
+		t.Error("V-JRN-05 the file changed though the journal failed")
+	}
+	if _, err := v.Create(ctx, "New.md", []byte("n\n"), WriteOptions{}); err == nil {
+		t.Error("V-JRN-05 create with a broken journal succeeded")
+	}
+	if _, err := v.Undo(ctx, WriteOptions{}); err == nil {
+		t.Error("V-JRN-05 undo with a broken journal succeeded")
+	}
+
+	// The open is tried again, and from then on the journal works.
+	fail = false
+	before := opens
+	if _, err := v.Replace(ctx, "Other.md", []byte("v2\n"), f.ETag, WriteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.Create(ctx, "New.md", []byte("n\n"), WriteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if opens != before+1 {
+		t.Errorf("V-JRN-05 the journal was opened %d times; want once", opens-before)
+	}
+	ents, err := j.Entries(v)
+	if err != nil || len(ents) != 2 {
+		t.Fatalf("entries = %d, %v", len(ents), err)
+	}
+	if err := j.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Closing a journal that was never used is fine.
+	if err := LazyJournal(func() (*Journal, error) { t.Error("opened"); return nil, nil }).Close(); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestOpenTempJournal(t *testing.T) {
+	// V-JRN-05: the fallback journal is a private folder in the temp
+	// folder; anything else there is refused.
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	dir := TempJournalDir()
+	if filepath.Dir(dir) != tmp || !strings.HasSuffix(dir, fmt.Sprint("-", os.Getuid())) {
+		t.Fatalf("temp journal dir = %s", dir)
+	}
+	for range 2 { // made, then reused
+		j, err := OpenTempJournal(0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = j.Close()
+	}
+	if fi, err := os.Lstat(dir); err != nil || fi.Mode().Perm() != 0o700 {
+		t.Fatalf("temp journal: %v, %v", fi, err)
+	}
+	if err := os.Chmod(dir, 0o755); err != nil { //nolint:gosec // the unsafe mode under test
+		t.Fatal(err)
+	}
+	if _, err := OpenTempJournal(0); err == nil || !strings.Contains(err.Error(), "open to other users") {
+		t.Errorf("V-JRN-05 a folder open to others: %v", err)
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(t.TempDir(), dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenTempJournal(0); err == nil || !strings.Contains(err.Error(), "not a folder") {
+		t.Errorf("V-JRN-05 a link in place of the folder: %v", err)
+	}
+}

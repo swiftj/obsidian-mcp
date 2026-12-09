@@ -133,7 +133,7 @@ func TestOnlyRootIO(t *testing.T) {
 		"Rename": true, "Link": true, "Symlink": true, "Readlink": true, "Mkdir": true,
 		"MkdirAll": true, "Chmod": true, "Chtimes": true, "Truncate": true, "CopyFS": true, "DirFS": true,
 	}
-	allowed := map[string]bool{"journal.go:MkdirAll": true}
+	allowed := map[string]bool{"journal.go:MkdirAll": true, "journal.go:Mkdir": true, "journal_unix.go:Lstat": true}
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)

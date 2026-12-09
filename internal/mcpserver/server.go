@@ -54,18 +54,7 @@ func New(ctx context.Context, cfg *Config, log *slog.Logger, version string) (*S
 	}
 	s := &Server{cfg: cfg, log: log}
 	if cfg.Journal != "off" && !cfg.ReadOnly {
-		dir := cfg.Journal
-		if dir == "on" {
-			var err error
-			if dir, err = vault.DefaultJournalDir(); err != nil {
-				return nil, err
-			}
-		}
-		j, err := vault.OpenJournal(dir, vault.DefaultJournalCap)
-		if err != nil {
-			return nil, fmt.Errorf("journal: %w", err)
-		}
-		s.journal = j
+		s.journal = vault.LazyJournal(s.openJournal)
 	}
 	for _, spec := range cfg.Vaults {
 		v, err := vault.Open(ctx, spec.Path, vault.Options{Deny: cfg.Deny, Journal: s.journal, Logger: log})
@@ -82,6 +71,35 @@ func New(ctx context.Context, cfg *Config, log *slog.Logger, version string) (*S
 	}
 	s.register(version)
 	return s, nil
+}
+
+// openJournal opens the journal folder when the first change needs it, so
+// reads work where the folder can't be written (V-JRN-05). When the default
+// folder can't be used, as in a sandbox, the journal goes to the system
+// temp folder. A folder the owner named is never replaced.
+func (s *Server) openJournal() (*vault.Journal, error) {
+	const hint = "Hint: set OBS_MCP_JOURNAL to a folder you can write to, or to off to make changes without undo"
+	if dir := s.cfg.Journal; dir != "on" {
+		j, err := vault.OpenJournal(dir, vault.DefaultJournalCap)
+		if err != nil {
+			return nil, fmt.Errorf("%w. %s", err, hint)
+		}
+		return j, nil
+	}
+	dir, err := vault.DefaultJournalDir()
+	if err == nil {
+		var j *vault.Journal
+		if j, err = vault.OpenJournal(dir, vault.DefaultJournalCap); err == nil {
+			return j, nil
+		}
+	}
+	j, tmpErr := vault.OpenTempJournal(vault.DefaultJournalCap)
+	if tmpErr != nil {
+		return nil, fmt.Errorf("%w; the temp folder failed too (%v). %s", err, tmpErr, hint)
+	}
+	s.log.Warn("the undo journal folder can't be used; keeping undo history in the temp folder, where it lasts until that folder is cleared",
+		"journal", vault.TempJournalDir(), "error", err.Error())
+	return j, nil
 }
 
 // register creates the SDK server and its tools.
