@@ -22,7 +22,7 @@ func TestSkillCommand(t *testing.T) {
 		t.Errorf("skill: exit %d, %d bytes", r.code, len(r.stdout))
 	}
 	dir := filepath.Join(t.TempDir(), "skills")
-	file := filepath.Join(dir, "obsidian-cli", "SKILL.md")
+	file := filepath.Join(dir, "obs", "SKILL.md")
 	for _, want := range []string{"Installed", "already up to date"} {
 		r := h.run("", "skill", "install", "--dir", dir)
 		if r.code != 0 || !strings.Contains(r.stdout, want) || !strings.Contains(r.stdout, file) {
@@ -60,7 +60,7 @@ func TestSkillCommand(t *testing.T) {
 		if agent != "" {
 			args = append(args, agent)
 		}
-		file := filepath.Join(home, filepath.FromSlash(want), "obsidian-cli", "SKILL.md")
+		file := filepath.Join(home, filepath.FromSlash(want), "obs", "SKILL.md")
 		if r := h.run("", args...); r.code != 0 || !strings.Contains(r.stdout, file) {
 			t.Errorf("install %q: %+v, want %s", agent, r, file)
 		}
@@ -69,7 +69,7 @@ func TestSkillCommand(t *testing.T) {
 		}
 	}
 	h.env["CODEX_HOME"] = filepath.Join(home, "cx")
-	if r := h.run("", "skill", "install", "codex"); r.code != 0 || !strings.Contains(r.stdout, filepath.Join(home, "cx", "skills", "obsidian-cli")) {
+	if r := h.run("", "skill", "install", "codex"); r.code != 0 || !strings.Contains(r.stdout, filepath.Join(home, "cx", "skills", "obs")) {
 		t.Errorf("CODEX_HOME: %+v", r)
 	}
 	if r := h.run("", "skill", "install", "codex", "--dir", dir); r.code != ExitUsage {
@@ -93,7 +93,7 @@ func TestSkillCommand(t *testing.T) {
 		t.Errorf("all: %+v", r)
 	}
 	for d, want := range map[string]bool{".claude/skills": true, ".gemini/antigravity/skills": true, ".codex/skills": false} {
-		_, err := os.Stat(filepath.Join(home, filepath.FromSlash(d), "obsidian-cli", "SKILL.md"))
+		_, err := os.Stat(filepath.Join(home, filepath.FromSlash(d), "obs", "SKILL.md"))
 		if (err == nil) != want {
 			t.Errorf("all: %s installed = %v; want %v", d, err == nil, want)
 		}
@@ -103,6 +103,31 @@ func TestSkillCommand(t *testing.T) {
 	}
 	if r := h.run("", "skill", "install", "all", "--dir", dir); r.code != ExitUsage {
 		t.Errorf("all and --dir: %+v", r)
+	}
+	// Installing removes this skill's copy under its old name, and leaves
+	// someone else's skill of that name alone.
+	up := filepath.Join(t.TempDir(), "skills")
+	oldFile := filepath.Join(up, "obsidian-cli", "SKILL.md")
+	ours := "---\nname: obsidian-cli\ndescription: Work on the vault with the obs-mcp command.\n---\n\n# Old\n"
+	theirs := "---\nname: obsidian-cli\ndescription: Use the official obsidian command with the running app.\n---\n"
+	for _, tt := range []struct {
+		old     string
+		removed bool
+	}{{ours, true}, {theirs, false}} {
+		if err := os.MkdirAll(filepath.Dir(oldFile), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(oldFile, []byte(tt.old), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		r := h.run("", "skill", "install", "--dir", up)
+		_, err := os.Stat(oldFile)
+		if r.code != 0 || (err != nil) != tt.removed || strings.Contains(r.stdout, "Removed the old") != tt.removed {
+			t.Errorf("old skill removed = %v; want %v: %+v", err != nil, tt.removed, r)
+		}
+		if _, err := os.Stat(filepath.Join(up, "obs", "SKILL.md")); err != nil {
+			t.Errorf("the new skill is missing: %v", err)
+		}
 	}
 	if !IsCommand("skill") {
 		t.Error("skill is not a command")

@@ -1,5 +1,5 @@
 ---
-name: obsidian-cli
+name: obs
 description: Work on the user's Obsidian vault from a shell with the obs-mcp command. Use when the user asks to look something up in their notes, write, edit, move, rename, tag, delete or restore notes, work with daily notes, templates, attachments, canvases or bases, and the obs-mcp command is installed, especially when no Obsidian MCP tools are connected. Covers finding the vault, the read-etag-edit loop, JSON output and exit codes, dry runs, link-safe moves and undo. Never edit vault files directly when obs-mcp can do it.
 ---
 

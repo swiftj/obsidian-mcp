@@ -164,7 +164,7 @@ internal/testutil/     fixture vaults, golden helpers
 testdata/vaults/       small hand-made vaults (made-up content only)
 docs/                  sources of truth, SPEC_CONTRACT.md, DECISIONS.md
 plugin/                .mcpb manifest, Cowork plugin, skills (Phase 7)
-plugin/cli/            the obsidian-cli skill embedded in the binary (`obs-mcp skill install`)
+plugin/cli/            the obs skill embedded in the binary (`obs-mcp skill install`)
 ```
 
 The module path is `github.com/swiftj/<repo-name>`. The owner chooses the repo name in Phase 0.

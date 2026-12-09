@@ -563,3 +563,16 @@ The dependency is added in Phase 2, not before.
 **Not ours to fix:** a sandbox that blocks writes to the vault itself. The README and the skill say to start the agent inside the vault or allow the vault folder.
 
 **Version:** 0.3.3.
+
+## D-019 The CLI skill is named `obs` (2026-12-09)
+
+**What** (X-CLI-06) [owner decision]
+- The skill embedded in the binary was `obsidian-cli`. From 0.3.4 it is `obs`, so the owner can call it as `/obs`. D-017 and the 0.3.1 to 0.3.3 release notes use the old name.
+
+**Upgrades**
+- `skill install` removes the copy under the old name from the folder it installs into, so an agent doesn't load both.
+- It removes only a `SKILL.md` that is ours: its frontmatter has `name: obsidian-cli` and mentions `obs-mcp`. kepano/obsidian-skills ships a different skill called `obsidian-cli`, for Obsidian's own CLI, and that one is left alone. The old name clashing with it was a second reason to rename.
+
+**Not affected:** the MCP tools, the Desktop extension and the three skills in the Cowork plugin. The skill is a file inside the binary that only the `skill` command reads.
+
+**Version:** 0.3.4.

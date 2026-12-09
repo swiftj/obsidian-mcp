@@ -98,7 +98,7 @@ echo '{"path":"Projects/Idea.md"}' | obs-mcp call read_note --input -
 
 ### The agent skill
 
-The binary carries a skill, `obsidian-cli`, that teaches an agent to use these commands: how to find the vault, the read-etag-edit loop, JSON output and exit codes, dry runs, link-safe moves and undo. Install it once and you don't need to describe the commands in a `CLAUDE.md` or `AGENTS.md`:
+The binary carries a skill, `obs`, that teaches an agent to use these commands: how to find the vault, the read-etag-edit loop, JSON output and exit codes, dry runs, link-safe moves and undo. Install it once and you don't need to describe the commands in a `CLAUDE.md` or `AGENTS.md`:
 
 ```sh
 obs-mcp skill install all                    # every agent below that is on this machine
@@ -108,7 +108,8 @@ obs-mcp skill install agy                    # Antigravity: ~/.gemini/antigravit
 obs-mcp skill install --dir .claude/skills   # any other skills folder, such as one project's
 ```
 
-- Run it again after upgrading `obs-mcp` to update the skill.
+- Run it again after upgrading `obs-mcp` to update the skill. Before 0.3.4 the skill was called `obsidian-cli`; installing removes that old copy.
+- In Claude Code you can also call it yourself with `/obs`.
 - `obs-mcp skill` prints the skill, for agents that keep skills somewhere else.
 - The skill doesn't know where your vault is. Start the agent inside the vault, or set `OBS_MCP_VAULTS` in your shell profile.
 

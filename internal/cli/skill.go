@@ -130,6 +130,9 @@ func (c *runner) installAll() error {
 
 // installSkill writes the skill to dir/<name>/SKILL.md.
 func (c *runner) installSkill(dir string) error {
+	if err := c.removeOldSkill(dir); err != nil {
+		return err
+	}
 	file := filepath.Join(dir, cliskill.Name, "SKILL.md")
 	old, err := os.ReadFile(file) //nolint:gosec // the skills folder the caller named
 	verb := "Updated"
@@ -149,5 +152,28 @@ func (c *runner) installSkill(dir string) error {
 		return err
 	}
 	_, err = fmt.Fprintf(c.env.Stdout, "%s the %s skill: %s\n", verb, cliskill.Name, file)
+	return err
+}
+
+// removeOldSkill deletes the copy of this skill installed under its old
+// name, so an upgrade doesn't leave two. Other projects ship a skill of
+// that name for a different tool, so only a SKILL.md that is ours, by its
+// name line and its mention of obs-mcp, is removed.
+func (c *runner) removeOldSkill(dir string) error {
+	folder := filepath.Join(dir, cliskill.OldName)
+	file := filepath.Join(folder, "SKILL.md")
+	b, err := os.ReadFile(file) //nolint:gosec // the skills folder the caller named
+	if err != nil {
+		return nil //nolint:nilerr // nothing there to remove
+	}
+	head, _, _ := strings.Cut(strings.TrimPrefix(string(b), "---\n"), "\n---")
+	if !strings.Contains(head, "name: "+cliskill.OldName+"\n") || !strings.Contains(head, "obs-mcp") {
+		return nil
+	}
+	if err := os.Remove(file); err != nil {
+		return err
+	}
+	_ = os.Remove(folder) // only when nothing else is in it
+	_, err = fmt.Fprintf(c.env.Stdout, "Removed the old %s skill: %s\n", cliskill.OldName, file)
 	return err
 }
