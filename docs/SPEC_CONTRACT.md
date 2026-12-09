@@ -86,6 +86,7 @@ Each requirement is a single line:
 - **V-JRN-02** `p1` The journal is capped at 500 MB by default, and the oldest entries are pruned first. ⟨DECISIONS D-001⟩
 - **V-JRN-03** `p5` Undo restores the state from before the last journaled write. Its dry run shows the diff. Undo itself goes through the etag check. ⟨CLAUDE.md §Tools⟩
 - **V-JRN-04** `p8` Several processes can use one journal folder at once: every journal operation holds a file lock on it, and no entry is lost, merged or shared. ⟨DECISIONS D-016⟩
+- **V-JRN-05** `p8` The journal folder is opened by the first change or undo, never by reading. When the default folder can't be used, the journal goes to a private folder in the system temp folder and a warning says so. A folder the owner named is never replaced. With no usable folder, a change is refused, leaves the file alone, and names `OBS_MCP_JOURNAL`. ⟨DECISIONS D-018⟩
 
 ### Vault configuration
 - **V-CFG-01** `p1` These `app.json` keys are read: `newLinkFormat`, `useMarkdownLinks`, `alwaysUpdateLinks`, `newFileLocation`, `newFileFolderPath`, `attachmentFolderPath`, `userIgnoreFilters`. Obsidian writes only keys changed from the default. Missing keys take the defaults observed in D-006: `shortest`, `false`, `false`, `root`, `/`, `/`, none. ⟨settings.md §Files and links⟩ [probed D-006]

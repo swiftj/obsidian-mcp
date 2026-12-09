@@ -112,6 +112,19 @@ obs-mcp skill install --dir .claude/skills   # any other skills folder, such as 
 - `obs-mcp skill` prints the skill, for agents that keep skills somewhere else.
 - The skill doesn't know where your vault is. Start the agent inside the vault, or set `OBS_MCP_VAULTS` in your shell profile.
 
+### Running in a sandbox
+
+Agents often run commands in a sandbox that only lets them write inside the project folder. `obs-mcp` needs two folders:
+
+| Folder | Needed for | In a sandbox |
+|---|---|---|
+| The vault | changing notes (reading needs only read access) | Start the agent inside the vault folder, or add the vault to the sandbox's writable paths. |
+| The undo journal, `~/.local/state/obs-mcp/journal` | undo | Nothing to do. When it can't be written, undo history goes to the system temp folder and a warning says so. That history lasts until the temp folder is cleared. |
+
+- **Reading never needs the journal**, so reads, search and link queries work in any sandbox that can read the vault.
+- **To keep undo history somewhere else**, set `OBS_MCP_JOURNAL` to a folder the sandbox allows. A folder you name is never swapped for the temp folder: if it can't be written, changes are refused.
+- **`OBS_MCP_JOURNAL=off`** makes changes with no undo history. Etag checks and the trash still apply.
+
 ## Configuration
 
 Flags win over environment variables.
@@ -122,7 +135,7 @@ Flags win over environment variables.
 | `-vault-dir VAULT` | `OBS_MCP_VAULTS` (commands only) | a vault for a command or the server; repeat the flag for more |
 | `-read-only` | `OBS_MCP_READ_ONLY=true` | register no write tools |
 | `-deny GLOBS` | `OBS_MCP_DENY` | comma-separated globs hidden from every tool |
-| `-journal on\|off\|DIR` | `OBS_MCP_JOURNAL` | undo history (default on, 500 MB cap) |
+| `-journal on\|off\|DIR` | `OBS_MCP_JOURNAL` | undo history (default on, 500 MB cap, in `~/.local/state/obs-mcp/journal`; see [Running in a sandbox](#running-in-a-sandbox)) |
 | `-log-level LEVEL` | `OBS_MCP_LOG_LEVEL` | `debug`, `info`, `warn` or `error`; logs go to stderr, one line per tool call (default `info` for the server, `warn` for commands) |
 
 ## Tools

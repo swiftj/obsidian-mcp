@@ -73,6 +73,12 @@ Listings are paged: pass the returned `next_cursor` as `--cursor` to continue.
 
 If a write times out or you can't tell whether it ran, read the note before trying again.
 
+### In a sandbox
+
+- **"operation not permitted" on a note:** your sandbox doesn't allow writes to the vault. Don't work around it; tell the user. Starting the agent inside the vault folder, or allowing the vault in the sandbox settings, fixes it.
+- **A warning that undo history is in the temp folder** is fine: the change was made, and `undo-last-write` still works in this session.
+- **An error that names `OBS_MCP_JOURNAL`:** no folder for undo history could be written. Ask the user before setting `OBS_MCP_JOURNAL=off`, which makes changes without undo.
+
 ### edit-note ops
 
 `--ops` is a JSON list, applied in order. Everything outside the edited ranges stays byte for byte.

@@ -543,3 +543,23 @@ The dependency is added in Phase 2, not before.
 - That test found a parser fault on its first run: an argument such as `'- Talked to Sam'` was read as a flag. Now only a word shaped like `-name`, `--name` or `--name=value` is a flag, so list items and negative numbers are arguments.
 
 **Version:** the extension, plugin and binary are now 0.3.1.
+
+## D-018 The journal in a sandbox (2026-12-09)
+
+**What went wrong**
+- A user ran `obs-mcp` from Claude Code in a sandbox that allowed no writes to `~/.local/state`. The server opened the journal at start, so every command failed with "operation not permitted", reads included.
+
+**Choices** (V-JRN-05) [owner decision]
+- **Open on first use.** The journal folder is opened by the first change or undo. Reading never touches it.
+- **Fall back to the temp folder.** When the default folder can't be used, the journal is `$TMPDIR/obs-mcp-journal-<uid>`, with a warning on stderr. Sandboxes normally leave the temp folder writable, so changes keep their undo.
+  - That history is separate from the default journal's, so it isn't shared with Claude Desktop, and it lasts only until the temp folder is cleared.
+  - The folder is made with mode 0700. One that is a link, belongs to another user or is open to other users is refused, because a temp folder can be shared and the journal holds note text.
+- **Never replace a named folder.** If `OBS_MCP_JOURNAL` names a folder that fails, the change is refused. The owner chose where note text is kept.
+- **Refuse, don't write without undo.** With no usable folder a change fails and names `OBS_MCP_JOURNAL`. Writing silently without undo would break the undo-by-default promise; `OBS_MCP_JOURNAL=off` is the owner's explicit way to do it.
+- **Rejected: a journal in the working folder.** It would leave old note text in project folders, where it could be committed by accident.
+
+**Side effect for the server:** an unusable journal folder no longer stops `obs-mcp serve` from starting. The server starts, and the first change falls back or is refused as above.
+
+**Not ours to fix:** a sandbox that blocks writes to the vault itself. The README and the skill say to start the agent inside the vault or allow the vault folder.
+
+**Version:** 0.3.3.
