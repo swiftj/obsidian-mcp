@@ -41,7 +41,7 @@ type Env struct {
 }
 
 // builtins are the commands that are not tools.
-var builtins = []string{"help", "tools", "call", "version"}
+var builtins = []string{"help", "tools", "call", "skill", "version"}
 
 // IsCommand reports whether name is a CLI command: a builtin or a tool, in
 // either spelling (read-note or read_note).
@@ -111,6 +111,8 @@ func (c *runner) run(ctx context.Context, args []string) error {
 		return err
 	case "tools":
 		return c.listTools(ctx, rest)
+	case "skill":
+		return c.skill(rest)
 	case "call":
 		return c.call(ctx, rest)
 	}
