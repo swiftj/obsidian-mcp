@@ -1,4 +1,4 @@
-# Obsidian changelog excerpts, 1.12–1.15 (desktop)
+# Obsidian changelog excerpts, 1.12–1.16 (desktop)
 
 These are entries from https://obsidian.md/changelog/ that touch the CLI, Bases, Canvas, links, properties or file handling. They were fetched 2026-10-25 and are quoted verbatim. Each section heading gives the release page path.
 
@@ -71,3 +71,39 @@ UI-only fixes (styling, focus, pop-out windows, RTL) are left out.
 - Bases: Added dragging to reorder filters, and a menu on each filter row to add filters or move them between All views and This view.
 - Fixed page previews and canvas cards of a heading (e.g. `[[Note#Heading]]`) hiding text, or showing it as properties, when the section under the heading starts with a `---` divider.
 - Bases: Fixed a filter value with a double quote or a backslash saving as a broken filter.
+
+# Added 2026-12-10: 1.15 public to 1.16.1
+
+The sections below were read on 2026-12-10 and are **summaries in our own words, not quotations**. The 1.15.0, 1.15.1 and 1.16.0 desktop release pages were read in full. The 1.16.1 entry was read from the changelog index page only.
+
+Status on 2026-12-10:
+- The latest **public** release is **1.15.1** (2026-11-12).
+- **1.16.1** (2026-12-09) is *Early access* only.
+
+## 1.15 (Public): `/changelog/2026-11-02-desktop-v1.15.0/`
+- URI and CLI: commands to append or prepend to a heading, with control of the line breaks around the added text.
+- Mermaid diagrams are drawn by a different library and no longer ask before showing. No syntax change for notes.
+- Bases: filters can be reordered and moved between all views and one view. Display only.
+
+## 1.15.1 (Public): `/changelog/2026-11-12-desktop-v1.15.1/`
+- Deleting a file that can't go to the system trash is now an error; it no longer falls back to the vault's `.trash` folder. The CLI's `delete` is the exception.
+- `obsidian://new` with a heading and neither append nor prepend now appends to that heading.
+- "Allow URI callbacks" is a per-device setting and no longer syncs with the vault.
+- Installing a plugin keeps its old settings as `data.json.bak`.
+
+## 1.16.0 (Early access): `/changelog/2026-12-02-desktop-v1.16.0/`
+- Property types: an untyped value with a space before the time, such as `2026-08-20 21:41`, is a date & time. A date that doesn't exist, such as `2026-02-31`, is text.
+- A new setting, a default template for new notes, under Files and links. It applies to blank notes; daily notes and unique notes keep their own templates. The notes do not name the settings key.
+- Image embeds take `#invert`, as in `![[Drawing.png#invert]]`, to invert the image in dark mode.
+- The Tags view can rename, move and nest tags, updating every note.
+- Bases: links to different headings of one note count as different values in formulas and grouping. `unique()` no longer counts a note twice.
+- Canvas links show in outgoing links, backlinks and the graph more reliably.
+- CLI: `property:set` no longer saves an invalid date as a date property. `create`, `rename` and `move` no longer treat a dot in a name as an extension. `base:views` takes `file=` and `path=`. `content=` supports `raw`.
+- Templates and daily-note templates with dots in their names, or another extension, are found.
+- Plugin API: `types.json` is described as reserved for the types the user chose.
+
+## 1.16.1 (Early access): changelog index, entry of 2026-12-09
+- Properties are detected in Live Preview when the closing `---` has trailing spaces or tabs, and `getFrontMatterInfo()` accepts them.
+- A property name that starts with `---` no longer hides the properties below it.
+- Text added at a note's closing `---` line, by `obsidian://new`, the CLI or a daily note, starts on a new line.
+- Bases: links in note properties resolve relative to the note that holds them.

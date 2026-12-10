@@ -9,6 +9,7 @@ Fetched **2026-10-25**. The sha256 of every file is also in `docs/SHA256SUMS`; v
   - Each file was compared **byte for byte** with the Markdown the live site serves through Obsidian Publish (`publish-01.obsidian.md/access/f786db9fac45774fa4f0d8112e232d67/<source path>`). All 18 were identical.
 - **JSON Canvas:** `github.com/obsidianmd/jsoncanvas`, commit `456f843cb293df4f4ab1763e22ccb46a80b307c8`, path `spec/1.0.md`. Spot-checked against https://jsoncanvas.org/spec/1.0/.
 - **Changelog:** `CHANGELOG-excerpts.md` is a hand-made verbatim extract from the HTML release pages it names. It has no single upstream file.
+  - **2026-12-10:** sections for 1.15 public to 1.16.1 were added, as summaries in our own words. The help pages were **not** fetched again; they are still the 2026-10-25 copies.
 - `obsidian-flavored-markdown.md` was added beyond the CLAUDE.md list because it is the hub page for OFM.
 
 ## Files
@@ -34,4 +35,4 @@ Fetched **2026-10-25**. The sha256 of every file is also in `docs/SHA256SUMS`; v
 | `obsidian/uri.md` | https://obsidian.md/help/uri | `en/Extending Obsidian/Obsidian URI.md` | `183ba482457be55723c23f3dc568e82e602f27082fc17f33aece38924f7443ed` |
 | `obsidian/sync.md` | https://obsidian.md/help/sync-notes | `en/Getting started/Sync your notes across devices.md` | `7ab268aa4d6820a888515d8cab5ad9658e88783e002c6acd74023472ab63acbe` |
 | `jsoncanvas/spec-1.0.md` | https://jsoncanvas.org/spec/1.0/ | `spec/1.0.md` | `41d75005394f3ed43a53031ff9d07c5d49c47e897971e7afb2972cc8af67469a` |
-| `obsidian/CHANGELOG-excerpts.md` | https://obsidian.md/changelog/ | (hand extract) | `76dbda7231b880bede8b10b00e39da4585115d1c2f3c31dec4ec070eb701da94` |
+| `obsidian/CHANGELOG-excerpts.md` | https://obsidian.md/changelog/ | (hand extract) | `0adbad3af410881fe17f6e847056838b0f176ebff2396269183966992214d493` |

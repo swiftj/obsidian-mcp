@@ -75,7 +75,7 @@ Each requirement is a single line:
 - **V-WRITE-08** `p1` A new file or folder name containing `# | ^ :`, `%%`, `[[` or `]]` is refused, because such names don't work as link targets. ⟨links.md §Invalid characters⟩ [policy]
 
 ### Trash and journal
-- **V-EDIT-01** `p2` The edit ops are `replace_section`, `insert_after_heading`, `append`, `prepend`, `replace_text` (with an expected count) and `replace_block`. Each is a byte-range patch, and every byte outside the edited range is unchanged. ⟨CLAUDE.md §2 Minimal patches⟩
+- **V-EDIT-01** `p2` The edit ops are `replace_section`, `insert_after_heading`, `append_to_section`, `append`, `prepend`, `replace_text` (with an expected count) and `replace_block`. Each is a byte-range patch, and every byte outside the edited range is unchanged. ⟨CLAUDE.md §2 Minimal patches⟩
 - **V-EDIT-02** `p2` A heading path or block ID that matches nothing, or more than one target, is refused with the candidates. A `replace_text` count mismatch is refused with the actual count. ⟨CLAUDE.md §2⟩
 - **V-EDIT-03** `p2` Inserted text takes the note's line endings, and `prepend` goes after the frontmatter. ⟨CLAUDE.md §2⟩
 - **V-TRASH-01** `p1` Delete moves the file to `<vault>/.trash/<same relative path>`. On a name collision a suffix is added. ⟨CLAUDE.md §2; settings.md §Deleted files⟩
@@ -113,7 +113,7 @@ Each requirement is a single line:
 ## O: OFM scanner
 
 - **O-SPAN-01** `p2` The scanner returns typed byte spans for frontmatter, headings, sections, blocks, block IDs, links, embeds, tags, callouts, comments, code, math and tasks. Spans either nest or don't overlap. Fuzzing never panics. ⟨CLAUDE.md §Layout, §Testing⟩
-- **O-FM-01** `p2` Frontmatter starts with a line that is exactly `---` at byte 0 (after an optional BOM; LF or CRLF) and ends at the next line that is exactly `---`. A trailing space, a leading blank line, `----`, an indented fence, a `...` close or a missing close all make it body text. An empty or invalid block is still frontmatter, with no properties. ⟨properties.md §Property format⟩ [probed D-006]
+- **O-FM-01** `p2` Frontmatter starts with a line that is exactly `---` at byte 0 (after an optional BOM; LF or CRLF) and ends at the next line that is `---` with at most spaces or tabs after it (Obsidian 1.16.1, D-020). A trailing space on the opening line, a leading blank line, `----`, an indented fence, a `...` close or a missing close all make it body text. An empty or invalid block is still frontmatter, with no properties. ⟨properties.md §Property format⟩ [probed D-006]
 - **O-FM-02** `p2` JSON frontmatter (`---` followed by a `{…}` object) is recognised and read. ⟨properties.md §JSON properties⟩
 - **O-HEAD-01** `p2` ATX headings use 1–6 `#` characters followed by a space, indented at most 3 spaces; closing `#`s are dropped from the text. Setext headings (`===` → 1, `---` → 2) are headings too. A heading section runs to the next heading of the same or a higher level. ⟨syntax.md §Headings⟩ [probed D-006]
 - **O-CODE-01** `p2` Fenced code uses ≥3 backticks or tildes, and closes with the same character at ≥ the opening length. Indented code is 4 spaces or a tab. Its content is opaque: no links, tags or block IDs are recognised inside. ⟨syntax.md §Code blocks⟩
@@ -141,9 +141,9 @@ Each requirement is a single line:
 - **P-TYPE-01** `p2` Types come from `.obsidian/types.json`, shaped `{"types": {name: type}}` with type one of `text`, `multitext`, `number`, `checkbox`, `date`, `datetime`, `tags`, `aliases`. A type applies to that property name vault-wide. Changing a type rewrites no notes. ⟨properties.md §Property types⟩ [probed D-006]
 - **P-TYPE-02** `p2` Number: an integer or decimal literal, never an expression. ⟨properties.md §Number⟩
 - **P-TYPE-03** `p2` Checkbox: `true` or `false`. An empty value is indeterminate and is preserved. ⟨properties.md §Checkbox⟩
-- **P-TYPE-04** `p2` Date: `YYYY-MM-DD`. Date & time: `YYYY-MM-DDTHH:mm:ss`, and `YYYY-MM-DDTHH:mm` is read too. New values are written unquoted with seconds, as Obsidian's picker writes them. Both are validated as real calendar values. ⟨properties.md §Date, §Date & time⟩ [probed D-006]
+- **P-TYPE-04** `p2` Date: `YYYY-MM-DD`. Date & time: `YYYY-MM-DDTHH:mm:ss`; `YYYY-MM-DDTHH:mm` and `YYYY-MM-DD HH:mm` (Obsidian 1.16.0, D-020) are read and accepted too. New values are written unquoted with seconds, as Obsidian's picker writes them. Both are validated as real calendar values. ⟨properties.md §Date, §Date & time⟩ [probed D-006]
 - **P-TYPE-05** `p2` The Tags type is used only by `tags`, and assigning it to another name is refused. ⟨properties.md §Tags⟩
-- **P-TYPE-06** `p2` A value whose name has no recorded type is accepted. Its inferred type follows the table in D-006 (for example, a number is `number`, `2024-02-29` is `date`, a quoted number is `text`). ⟨properties.md⟩ [probed D-006]
+- **P-TYPE-06** `p2` A value whose name has no recorded type is accepted. Its inferred type follows the table in D-006 (for example, a number is `number`, `2024-02-29` is `date`, a quoted number is `text`). From Obsidian 1.16.0 (D-020), `2026-08-20 21:41` is `datetime` and a date that doesn't exist is `text`. ⟨properties.md⟩ [probed D-006]
 - **P-TYPE-07** `p2` A value that conflicts with the recorded type is refused, with a hint naming the type. ⟨CLAUDE.md §4⟩
 - **P-LINK-01** `p2` Internal links written into text or list values are always quoted. ⟨properties.md §Text, §List⟩
 - **P-KEY-01** `p2` Duplicate keys in a note are reported. A write never creates a duplicate. ⟨properties.md §Property format⟩
@@ -217,7 +217,7 @@ Each requirement is a single line:
 - **X-TOOL-02** `p4` Read tools: `read_note` (whole note, heading section, block ID or line range) and `read_notes` (a capped batch). Both return etags. ⟨CLAUDE.md §Tools⟩
 - **X-TOOL-03** `p4` Search tools: `search`, `list_tags`, `find_by_property`. ⟨CLAUDE.md §Tools⟩
 - **X-TOOL-04** `p4` Link tools: `backlinks`, `outgoing_links`, `unresolved_links`, `orphans`, `resolve_link`. ⟨CLAUDE.md §Tools⟩
-- **X-TOOL-05** `p4` Write tools: `create_note`, `edit_note` and `replace_note`. `edit_note` has the ops `replace_section`, `insert_after_heading`, `append`, `prepend`, `replace_text` (with an expected count) and `replace_block`. ⟨CLAUDE.md §Tools⟩
+- **X-TOOL-05** `p4` Write tools: `create_note`, `edit_note` and `replace_note`. `edit_note` has the ops `replace_section`, `insert_after_heading`, `append_to_section`, `append`, `prepend`, `replace_text` (with an expected count) and `replace_block`. ⟨CLAUDE.md §Tools⟩
 - **X-TOOL-06** `p4` Property tools: `set_properties`, `remove_properties`. ⟨CLAUDE.md §Tools⟩
 - **X-TOOL-07** `p4` Trash tools: `delete_note`, `restore_from_trash`, `list_trash`. ⟨CLAUDE.md §Tools⟩
 - **X-TOOL-08** `p5` Organise tools: `move_note`, `rename_note`, `create_folder`, `move_folder`, `rename_tag`, `rename_property`, `rename_heading`, `rename_block`. ⟨CLAUDE.md §Tools; D-012⟩

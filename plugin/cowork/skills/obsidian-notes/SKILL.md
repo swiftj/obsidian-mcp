@@ -47,6 +47,7 @@ To read several whole notes at once, use `read_notes` (`paths`, up to 20).
 |---|---|---|
 | `replace_section` | `heading`, `text` | Replace a heading's content (the heading line stays) |
 | `insert_after_heading` | `heading`, `text` | Insert right below the heading line |
+| `append_to_section` | `heading`, `text` | Add at the end of the heading's own content, before any subheading |
 | `append` | `text` | Add to the end of the note |
 | `prepend` | `text` | Add to the start, after the frontmatter |
 | `replace_text` | `find`, `count`, `text` | Replace exact text; `count` must equal the number of matches |

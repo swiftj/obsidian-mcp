@@ -143,7 +143,7 @@ Rules (the same as the owner's previous project):
   - iCloud and OneDrive files must be "always available offline"
   - Obsidian Sync handles conflicts by merging, or by writing conflict files
   - Sync and Publish have no public REST API
-- **The latest Obsidian** is 1.15.0 (2026-10-22).
+- **The latest Obsidian** was 1.15.0 (2026-10-22) when this was researched. On 2026-12-10 the latest public release is 1.15.1 and 1.16.1 is in early access (D-020).
 
 ## Layout
 
@@ -281,7 +281,7 @@ Run `make lint test` before every commit.
 | Read | `read_note` (whole, by heading section, by block id, or by line range; returns etag), `read_notes` (batch, capped) |
 | Search | `search` (BM25 full text + filters: tag, property=value, path glob, modified since; snippets with line numbers), `list_tags` (counts, nested), `find_by_property` |
 | Links | `backlinks`, `outgoing_links`, `unresolved_links`, `orphans`, `resolve_link` (shows ambiguity) |
-| Write | `create_note` (fails if exists; optional template), `edit_note` (ops: replace_section, insert_after_heading, append, prepend, replace_text with expected count, replace_block; etag required), `replace_note` (whole body; etag required) |
+| Write | `create_note` (fails if exists; optional template), `edit_note` (ops: replace_section, insert_after_heading, append_to_section, append, prepend, replace_text with expected count, replace_block; etag required), `replace_note` (whole body; etag required) |
 | Properties | `set_properties` (typed, merge), `remove_properties`, `rename_property` (vault-wide, dry run lists files) |
 | Tags | `rename_tag` (vault-wide, inline + frontmatter, nested aware) |
 | Organise | `move_note` / `rename_note` (link-aware), `create_folder`, `move_folder` (link-aware), `delete_note` (to .trash), `restore_from_trash`, `list_trash` |

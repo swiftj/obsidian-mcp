@@ -576,3 +576,35 @@ The dependency is added in Phase 2, not before.
 **Not affected:** the MCP tools, the Desktop extension and the three skills in the Cowork plugin. The skill is a file inside the binary that only the `skill` command reads.
 
 **Version:** 0.3.4.
+
+## D-020 Catching up with Obsidian 1.16 (2026-12-10)
+
+**Sources.** The changelog entries for 1.15 public, 1.15.1, 1.16.0 and 1.16.1, summarised in `docs/obsidian/CHANGELOG-excerpts.md`. 1.16 is early access. Nothing here was probed: Obsidian's CLI isn't installed on this machine and the owner's app was running, so each rule below is **assumed from the changelog**.
+
+**Frontmatter closing line** (O-FM-01) [assumed]
+- The closing `---` may be followed by spaces or tabs. 1.16.1 says Live Preview and `getFrontMatterInfo()` accept this.
+- The opening line must still be exactly `---`. The Phase 0 probe file had a trailing space on both lines and 1.14.4 reported no properties, so that probe still holds and its test is unchanged.
+- **Unknown:** what 1.15 and earlier do with a trailing space on the closing line only. If they treat the block as body text, a property edit there changes text Obsidian doesn't show as properties until 1.16.1. The edit is still a minimal patch of that key's lines.
+- **Before this change** such a note read as having no properties, its property lines became a heading, and `prepend` wrote above them.
+
+**Date & time with a space** (P-TYPE-04, P-TYPE-06) [assumed]
+- An untyped `YYYY-MM-DD HH:mm` is inferred as date & time. With seconds it stays text, as the `T` form with seconds does (D-006); the changelog's example has no seconds.
+- A date or date & time that doesn't exist, such as `2026-02-31`, is inferred as text.
+- Writing the spaced form to a date & time property is accepted and stored as `YYYY-MM-DDTHH:mm:00`, the picker's form, which every Obsidian version reads. Existing values are never rewritten.
+
+**`append_to_section`** (V-EDIT-01, X-TOOL-05) [policy]
+- Obsidian 1.15 added "append to a heading" to its URI and CLI. Our ops could add at the top of a section or replace it, but not add at its end.
+- The new op inserts at the end of the heading's **own** content: before its first subheading, and before the blank lines that end that content. To add after a subsection, name the subsection (`Tasks#Done`).
+- This is our definition. Where exactly Obsidian's own command inserts was not checked.
+
+**Not done: the default template for new notes** (1.16.0)
+- `create_note` doesn't apply it. The changelog doesn't name the settings key, and guessing one is against the rules. It waits for a probe, or for 1.16 to be documented.
+
+**Checked, no change needed**
+- `![[Drawing.png#invert]]` still resolves to the image: `#invert` is kept as a subpath, so moves and renames carry it along.
+- Obsidian no longer falls back to `.trash`. We always use `.trash`, as before.
+- A property name starting with `---` was already read correctly, since only a line that is `---` closes the block.
+- Mermaid, footnote and callout rendering, Bases display and mobile changes don't touch files.
+
+**Version:** 0.3.5.
+
