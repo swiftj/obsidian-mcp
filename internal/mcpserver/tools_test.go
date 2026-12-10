@@ -290,6 +290,13 @@ func TestWriteTools(t *testing.T) {
 		t.Errorf("X-SRV-10 edit error hint = %s", text)
 	}
 	h.fail("edit_note", map[string]any{"path": "New/Note.md", "etag": etag, "ops": []map[string]any{{"op": "bogus", "text": "x"}}})
+	// X-TOOL-05: append_to_section adds at the end of a heading's content.
+	h.ok("create_note", map[string]any{"path": "New/Sections.md", "content": "## Tasks\n- a\n\n### Done\n- z\n"})
+	_, sec := h.ok("read_note", map[string]any{"path": "New/Sections.md"})
+	h.ok("edit_note", map[string]any{"path": "New/Sections.md", "etag": sec["etag"], "ops": []map[string]any{{"op": "append_to_section", "heading": "Tasks", "text": "- b"}}})
+	if text, _ := h.ok("read_note", map[string]any{"path": "New/Sections.md"}); !strings.Contains(text, "## Tasks\n- a\n- b\n\n### Done\n- z\n") {
+		t.Errorf("X-TOOL-05 append_to_section: %s", text)
+	}
 	if text := h.fail("replace_note", map[string]any{"path": "New/Note.md", "etag": "", "content": "x"}); !strings.Contains(text, "read the note first") {
 		t.Errorf("X-SRV-10 missing etag = %s", text)
 	}

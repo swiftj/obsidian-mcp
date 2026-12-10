@@ -3,6 +3,7 @@ package ofm
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -282,5 +283,43 @@ func allSpans(d *Doc) []Span {
 func TestSpanString(t *testing.T) {
 	if BlockList.String() != "list" || BlockKind(99).String() != "unknown" || (Span{2, 5}).Len() != 3 {
 		t.Error("String/Len helpers")
+	}
+}
+
+func TestFrontmatterClosingWhitespace(t *testing.T) {
+	// O-FM-01: spaces or tabs after the closing "---" still close the
+	// block (Obsidian 1.16.1); after the opening "---" they don't.
+	tests := []struct {
+		src  string
+		want bool
+		body string
+	}{
+		{"---\nkey: value\n--- \nbody\n", true, "body\n"},
+		{"---\nkey: value\n---\t \t\nbody\n", true, "body\n"},
+		{"---\r\nkey: value\r\n---  \r\nbody\r\n", true, "body\r\n"},
+		{"---\nkey: value\n---  ", true, ""},
+		{"--- \nkey: value\n---\nbody\n", false, ""},
+		{"---\nkey: value\n--- x\nbody\n", false, ""},
+		{"---\nkey: value\n ---\nbody\n", false, ""},
+		{"---\nkey: value\n----\nbody\n", false, ""},
+	}
+	for _, tt := range tests {
+		d := Parse([]byte(tt.src))
+		if got := d.Frontmatter != nil; got != tt.want {
+			t.Errorf("O-FM-01 %q: frontmatter = %v; want %v", tt.src, got, tt.want)
+			continue
+		}
+		if !tt.want {
+			continue
+		}
+		if got := string(d.Src[d.BodyStart():]); got != tt.body {
+			t.Errorf("O-FM-01 %q: body = %q; want %q", tt.src, got, tt.body)
+		}
+		if got := string(d.Src[d.Frontmatter.Body.Start:d.Frontmatter.Body.End]); strings.TrimRight(got, "\r\n") != "key: value" {
+			t.Errorf("O-FM-01 %q: properties text = %q", tt.src, got)
+		}
+		if len(d.Headings) != 0 {
+			t.Errorf("O-FM-01 %q: the properties were read as a heading", tt.src)
+		}
 	}
 }

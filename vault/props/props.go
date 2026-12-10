@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/swiftj/obsidian-mcp/vault/ofm"
@@ -264,6 +265,9 @@ func decode(n *yaml.Node) any {
 var (
 	dateRE     = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 	datetimeRE = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$`)
+	// datetimeSpaceRE is the form with a space before the time, which
+	// Obsidian 1.16.0 also reads as a date & time (D-020).
+	datetimeSpaceRE = regexp.MustCompile(`^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$`)
 )
 
 // infer returns the type Obsidian infers for a value with no recorded type
@@ -326,9 +330,22 @@ func inferValue(name string, v any) Type {
 func inferString(s string) Type {
 	switch {
 	case dateRE.MatchString(s):
+		// A date that doesn't exist, such as 2026-02-31, is text
+		// (Obsidian 1.16.0; D-020).
+		if _, err := time.Parse("2006-01-02", s); err != nil {
+			return Text
+		}
 		return Date
 	case datetimeRE.MatchString(s):
+		if _, err := time.Parse("2006-01-02T15:04", s); err != nil {
+			return Text
+		}
 		return Datetime // with seconds, Obsidian 1.14.4 infers text (D-006)
+	case datetimeSpaceRE.MatchString(s):
+		if _, err := time.Parse("2006-01-02 15:04", s); err != nil {
+			return Text
+		}
+		return Datetime
 	}
 	return Text
 }

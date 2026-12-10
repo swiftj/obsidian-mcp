@@ -11,7 +11,7 @@ import (
 
 func (s *Server) addWriteTools() {
 	addTool(s, "create_note", "Create a new note (.md). Fails if the file exists. Missing folders are created.", additive, createNote)
-	addTool(s, "edit_note", "Edit a note in place with small patches; everything outside the edited ranges stays byte for byte. Ops apply in order: replace_section (heading), insert_after_heading (heading), append, prepend (after the frontmatter), replace_text (find, count = the exact number of matches), replace_block (block ^id). Needs the etag from read_note.", destructive, editNote)
+	addTool(s, "edit_note", "Edit a note in place with small patches; everything outside the edited ranges stays byte for byte. Ops apply in order: replace_section (heading), insert_after_heading (heading; top of the section), append_to_section (heading; end of the heading's own content, before any subheading), append, prepend (after the frontmatter), replace_text (find, count = the exact number of matches), replace_block (block ^id). Needs the etag from read_note.", destructive, editNote)
 	addTool(s, "replace_note", "Replace a note's whole text. Prefer edit_note for partial changes. Needs the etag from read_note.", destructive, replaceNote)
 	addTool(s, "set_properties", "Set frontmatter properties of a note, checked against the vault's property types. Only the changed properties' lines are rewritten. Needs the etag.", destructive, setProperties)
 	addTool(s, "remove_properties", "Remove frontmatter properties from a note. Needs the etag.", destructive, removeProperties)
@@ -81,8 +81,8 @@ func createNote(ctx context.Context, vs *vaultState, in createNoteIn) (string, w
 }
 
 type editOpIn struct {
-	Op      string `json:"op" jsonschema:"replace_section, insert_after_heading, append, prepend, replace_text or replace_block"`
-	Heading string `json:"heading,omitempty" jsonschema:"replace_section and insert_after_heading: the heading text, or Parent#Heading"`
+	Op      string `json:"op" jsonschema:"replace_section, insert_after_heading, append_to_section, append, prepend, replace_text or replace_block"`
+	Heading string `json:"heading,omitempty" jsonschema:"replace_section, insert_after_heading and append_to_section: the heading text, or Parent#Heading"`
 	Block   string `json:"block,omitempty" jsonschema:"replace_block: the block ID, with or without ^"`
 	Find    string `json:"find,omitempty" jsonschema:"replace_text: the exact text to find"`
 	Count   int    `json:"count,omitempty" jsonschema:"replace_text: how many times find appears; every match is replaced"`
@@ -100,6 +100,7 @@ type editNoteIn struct {
 var editKinds = map[string]vault.EditKind{
 	"replace_section":      vault.EditReplaceSection,
 	"insert_after_heading": vault.EditInsertAfterHeading,
+	"append_to_section":    vault.EditAppendToSection,
 	"append":               vault.EditAppend,
 	"prepend":              vault.EditPrepend,
 	"replace_text":         vault.EditReplaceText,
@@ -117,7 +118,7 @@ func editNote(ctx context.Context, vs *vaultState, in editNoteIn) (string, write
 	for i, op := range in.Ops {
 		k, ok := editKinds[op.Op]
 		if !ok {
-			return "", writeOut{}, fmt.Errorf("ops[%d]: unknown op %q; use replace_section, insert_after_heading, append, prepend, replace_text or replace_block", i, op.Op)
+			return "", writeOut{}, fmt.Errorf("ops[%d]: unknown op %q; use replace_section, insert_after_heading, append_to_section, append, prepend, replace_text or replace_block", i, op.Op)
 		}
 		ops = append(ops, vault.EditOp{Kind: k, Heading: op.Heading, Block: op.Block, Find: op.Find, Count: op.Count, Text: op.Text})
 	}

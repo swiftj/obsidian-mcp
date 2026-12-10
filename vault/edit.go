@@ -19,6 +19,9 @@ const (
 	EditReplaceSection EditKind = "replace_section"
 	// EditInsertAfterHeading inserts text at the start of a section's body.
 	EditInsertAfterHeading EditKind = "insert_after_heading"
+	// EditAppendToSection adds text at the end of a heading's own content,
+	// before its first subheading and the blank lines that end it.
+	EditAppendToSection EditKind = "append_to_section"
 	// EditAppend adds text at the end of the note.
 	EditAppend EditKind = "append"
 	// EditPrepend adds text at the start of the body, after the frontmatter.
@@ -101,12 +104,28 @@ func applyEdit(src []byte, op EditOp) ([]byte, ofm.Span, error) {
 	case EditPrepend:
 		at := d.BodyStart()
 		return patch(src, ofm.Span{Start: at, End: at}, text+eol)
-	case EditReplaceSection, EditInsertAfterHeading:
+	case EditReplaceSection, EditInsertAfterHeading, EditAppendToSection:
 		sec, err := findSection(d, op)
 		if err != nil {
 			return nil, ofm.Span{}, err
 		}
 		body := sectionBody(d, sec)
+		if op.Kind == EditAppendToSection {
+			// The heading's own content stops at its first subheading.
+			own := body
+			if k := sec.Heading + 1; k < len(d.Headings) && d.Headings[k].Start < body.End {
+				own.End = max(d.Headings[k].Start, body.Start)
+			}
+			at := own.End - trailingBlank(src[own.Start:own.End])
+			if len(bytes.TrimSpace(src[own.Start:own.End])) == 0 {
+				at = own.Start + leadingBlank(src[own.Start:own.End])
+			}
+			ins := text + eol
+			if at > 0 && src[at-1] != '\n' {
+				ins = eol + ins // the note ends without a line ending
+			}
+			return patch(src, ofm.Span{Start: at, End: at}, ins)
+		}
 		if op.Kind == EditInsertAfterHeading {
 			at := body.Start + leadingBlank(src[body.Start:body.End])
 			return patch(src, ofm.Span{Start: at, End: at}, text+eol)

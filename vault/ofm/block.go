@@ -59,13 +59,14 @@ func splitLines(src []byte, from int) []line {
 func (p *parser) text(l line) []byte { return p.src[l.content:l.end] }
 
 // frontmatter recognises a properties block (O-FM-01, O-FM-02): a line that is
-// exactly "---" at the start, up to the next line that is exactly "---".
+// exactly "---" at the start, up to the next line that is "---" with at most
+// spaces or tabs after it (Obsidian 1.16.1; D-020).
 func (p *parser) frontmatter(lines []line) []line {
 	if len(lines) == 0 || string(p.text(lines[0])) != "---" {
 		return lines
 	}
 	for k := 1; k < len(lines); k++ {
-		if string(p.text(lines[k])) != "---" {
+		if string(bytes.TrimRight(p.text(lines[k]), " \t")) != "---" {
 			continue
 		}
 		fm := &Frontmatter{

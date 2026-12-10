@@ -60,6 +60,12 @@ func TestApplyEdits(t *testing.T) {
 			strings.Replace(editDoc, "### Beta Child\n\nchild\n", "### Beta Child\n\nInserted.\nchild\n", 1)},
 		{"case-insensitive heading", EditOp{Kind: EditInsertAfterHeading, Heading: "beta", Text: "First."},
 			strings.Replace(editDoc, "## Beta\nBeta body", "## Beta\nFirst.\nBeta body", 1)},
+		{"append to section, before its subheading", EditOp{Kind: EditAppendToSection, Heading: "Beta", Text: "Added."},
+			strings.Replace(editDoc, "^list-id\n\n### Beta Child", "^list-id\nAdded.\n\n### Beta Child", 1)},
+		{"append to a subsection", EditOp{Kind: EditAppendToSection, Heading: "Beta#Beta Child", Text: "one\ntwo"},
+			strings.Replace(editDoc, "child\n\n## Alpha", "child\none\ntwo\n\n## Alpha", 1)},
+		{"append to the top section", EditOp{Kind: EditAppendToSection, Heading: "Top", Text: "Added."},
+			strings.Replace(editDoc, "Intro text.\n\n## Alpha", "Intro text.\nAdded.\n\n## Alpha", 1)},
 		{"append", EditOp{Kind: EditAppend, Text: "Tail."}, editDoc + "Tail.\n"},
 		{"prepend after frontmatter", EditOp{Kind: EditPrepend, Text: "Head.\nSecond."},
 			strings.Replace(editDoc, "---\n# Top", "---\nHead.\nSecond.\n# Top", 1)},
@@ -94,6 +100,25 @@ func TestApplyEdits(t *testing.T) {
 	out, err := ApplyEdits([]byte(editDoc), []EditOp{{Kind: EditAppend, Text: "A"}, {Kind: EditAppend, Text: "B"}})
 	if err != nil || string(out) != editDoc+"A\nB\n" {
 		t.Errorf("V-EDIT-01 sequence = %q, %v", out, err)
+	}
+	// Append to a section that is empty, last, or ends the note without a
+	// line ending.
+	for src, want := range map[string]string{
+		"## A\n\n## B\n":       "## A\n\nx\n## B\n",
+		"## A\n## B\n":         "## A\nx\n## B\n",
+		"## A\nbody\n":         "## A\nbody\nx\n",
+		"## A\nbody\n\n\n":     "## A\nbody\nx\n\n\n",
+		"## A\nbody":           "## A\nbody\nx\n",
+		"## A":                 "## A\nx\n",
+		"## A\r\nbody\r\n\r\n": "## A\r\nbody\r\nx\r\n\r\n",
+	} {
+		out, err := ApplyEdits([]byte(src), []EditOp{{Kind: EditAppendToSection, Heading: "A", Text: "x"}})
+		if err != nil || string(out) != want {
+			t.Errorf("V-EDIT-01 append_to_section %q = %q, %v; want %q", src, out, err, want)
+		}
+	}
+	if _, err := ApplyEdits([]byte("## A\n"), []EditOp{{Kind: EditAppendToSection, Heading: "Nope", Text: "x"}}); err == nil {
+		t.Error("V-EDIT-02 append_to_section to a missing heading succeeded")
 	}
 	// Append to a note without a final newline.
 	if out, _ := ApplyEdits([]byte("no newline"), []EditOp{{Kind: EditAppend, Text: "x"}}); string(out) != "no newline\nx\n" {

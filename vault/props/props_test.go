@@ -49,6 +49,37 @@ func TestInferenceProbe(t *testing.T) {
 	}
 }
 
+func TestInference116(t *testing.T) {
+	// P-TYPE-06: the inference changes of Obsidian 1.16.0 (D-020). A space
+	// before the time is a date & time, and a date that doesn't exist is
+	// text.
+	f := read("---\na: 2026-08-20 21:41\nb: 2026-02-31\nc: 2026-08-20T21:41\nd: 2026-08-20 25:00\ne: 2026-08-20 21:41:07\nf: 2026-13-01T10:00\ng: \"2026-08-20 21:41\"\n--- \n")
+	want := map[string]Type{"a": Datetime, "b": Text, "c": Datetime, "d": Text, "e": Text, "f": Text, "g": Datetime}
+	if len(f.Props) != len(want) {
+		t.Fatalf("P-TYPE-06 %d props; want %d (%v)", len(f.Props), len(want), f.Err)
+	}
+	for _, p := range f.Props {
+		if p.Inferred != want[p.Name] {
+			t.Errorf("P-TYPE-06 %s (%s) inferred %s; want %s", p.Name, p.Raw, p.Inferred, want[p.Name])
+		}
+	}
+	if p := f.Get("a"); p.Raw != "2026-08-20 21:41" {
+		t.Errorf("P-DATE-01 the written form changed: %q", p.Raw)
+	}
+
+	// Writing the spaced form to a date & time property stores the
+	// picker's form; a note whose closing line has trailing spaces keeps
+	// every other byte.
+	types := Types{"dt": Datetime}
+	got, err := Set([]byte("---\nx: 1\n--- \nbody\n"), "dt", "2026-08-20 21:41", SetOptions{Types: types})
+	if err != nil || string(got) != "---\nx: 1\ndt: 2026-08-20T21:41:00\n--- \nbody\n" {
+		t.Errorf("P-TYPE-04 Set = %q, %v", got, err)
+	}
+	if _, err := Set([]byte("---\n---\n"), "dt", "2026-02-31 10:00", SetOptions{Types: types}); err == nil {
+		t.Error("P-TYPE-04 a date & time that doesn't exist was accepted")
+	}
+}
+
 func TestParseTypes(t *testing.T) {
 	// P-TYPE-01: the D-006 types.json.
 	ty, err := ParseTypes([]byte(`{"types":{"aliases":"aliases","cssclasses":"multitext","tags":"tags","p_num":"number","p_dt":"datetime"}}`))

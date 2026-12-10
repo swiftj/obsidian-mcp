@@ -450,6 +450,9 @@ func render(name string, value any, t Type, recorded bool) (rendered, error) {
 		return bad("a date (YYYY-MM-DD)")
 	case Datetime:
 		if s, ok := value.(string); ok {
+			if datetimeSpaceRE.MatchString(s) {
+				s = s[:10] + "T" + s[11:] // written in the picker's form (D-020)
+			}
 			if datetimeRE.MatchString(s) {
 				s += ":00" // written with seconds, as Obsidian's picker does
 			}
