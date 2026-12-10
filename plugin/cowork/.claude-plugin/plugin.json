@@ -1,6 +1,6 @@
 {
   "name": "obsidian-vaults",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "description": "Skills for working safely in Obsidian vaults through the obs-mcp server: careful note edits, link-aware reorganising, and Canvas and Bases editing.",
   "author": {
     "name": "John Swift"

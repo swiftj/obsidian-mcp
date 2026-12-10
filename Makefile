@@ -68,6 +68,7 @@ verify-static: build mcpb
 mcpb: build
 	@rm -rf $(DIST)/mcpb && mkdir -p $(DIST)/mcpb/server
 	cp $(MANIFEST) $(DIST)/mcpb/manifest.json
+	cp plugin/mcpb/icon.png $(DIST)/mcpb/icon.png
 	cp $(DIST)/obs-mcp-darwin-arm64 $(DIST)/mcpb/server/obs-mcp
 	$(MCPB) validate $(DIST)/mcpb/manifest.json
 	$(MCPB) pack $(DIST)/mcpb $(DIST)/obs-mcp-darwin-arm64.mcpb

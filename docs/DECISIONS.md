@@ -608,3 +608,18 @@ The dependency is added in Phase 2, not before.
 
 **Version:** 0.3.5.
 
+## D-021 An icon for the Desktop extension (2026-12-10)
+
+**What** (X-PLUG-11) [owner decision]
+- The extension showed Claude Desktop's default icon. It now has its own: `plugin/mcpb/icon.png`, 512×512 with a transparent corner, named by the manifest's `icon` field and packed at the top of the `.mcpb`.
+
+**Design**
+- A stone of black volcanic glass, cut in facets, with a keyhole: obsidian, and a vault. It sits on a rounded tile with a teal-to-indigo gradient so it reads on light and dark backgrounds.
+- It is our own drawing. It deliberately doesn't use the Obsidian app's logo, its purple, or its crystal shape, since this project isn't made by Obsidian.
+
+**Making the PNG**
+- The source is `plugin/mcpb/icon.svg`. The PNG is drawn from it by headless Chrome at twice the size on a transparent background, then scaled to 512 with ImageMagick. ImageMagick's own SVG reader dropped the gradients, and Quick Look adds a white background.
+- The PNG is committed, so building the extension needs neither tool.
+
+**Version:** 0.3.6.
+

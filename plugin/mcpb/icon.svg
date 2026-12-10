@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2dd4bf"/>
+      <stop offset="0.55" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#4f46e5"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="key" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#c7f9f1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- tile -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#tile)"/>
+  <rect x="16" y="16" width="480" height="240" rx="112" fill="url(#sheen)"/>
+
+  <!-- soft shadow under the stone -->
+  <polygon points="256,96 388,176 366,352 256,440 140,346 158,170" fill="#0b1026" opacity="0.28" transform="translate(0,10)"/>
+
+  <!-- the stone: black volcanic glass, cut in facets around one centre -->
+  <g stroke-linejoin="round">
+    <polygon points="256,84 388,168 256,250" fill="#27365f"/>
+    <polygon points="388,168 366,344 256,250" fill="#141c36"/>
+    <polygon points="366,344 256,432 256,250" fill="#0b1022"/>
+    <polygon points="256,432 140,338 256,250" fill="#111831"/>
+    <polygon points="140,338 158,162 256,250" fill="#1c2748"/>
+    <polygon points="158,162 256,84 256,250" fill="#34467a"/>
+    <!-- glassy highlights along the upper edges -->
+    <polygon points="158,162 256,84 256,112 180,172" fill="#ffffff" opacity="0.16"/>
+    <polygon points="256,84 388,168 366,178 256,112" fill="#ffffff" opacity="0.08"/>
+    <polygon points="256,84 388,168 366,344 256,432 140,338 158,162" fill="none" stroke="#0b1022" stroke-width="6"/>
+  </g>
+
+  <!-- the keyhole: a vault -->
+  <path d="M256 196a38 38 0 0 1 21 69.7l15 62.3h-72l15-62.300a38 38 0 0 1 21-69.7z" fill="url(#key)"/>
+</svg>

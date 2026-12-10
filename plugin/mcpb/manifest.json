@@ -2,7 +2,8 @@
   "manifest_version": "0.3",
   "name": "obs-mcp",
   "display_name": "Obsidian vaults",
-  "version": "0.3.5",
+  "version": "0.3.6",
+  "icon": "icon.png",
   "description": "Read, search, edit and reorganise Obsidian vaults directly on disk, safely: etag-checked minimal edits, link-aware renames, dry runs and undo.",
   "long_description": "obs-mcp works on your vault folders directly; Obsidian doesn't need to be running. Every change to an existing file needs the etag of Claude's latest read, so edits made in Obsidian are never overwritten. Edits patch only the changed bytes, renames and moves rewrite the links that would break, every write has a dry run, deletes go to the vault's .trash, and undo_last_write reverses the last change. It never runs code, plugins, Templater or URIs, and has no network access.",
   "author": {
