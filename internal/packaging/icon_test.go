@@ -1,6 +1,7 @@
 package packaging
 
 import (
+	"bytes"
 	"encoding/json"
 	"image"
 	_ "image/png" // the icon is a PNG
@@ -52,5 +53,34 @@ func TestExtensionIcon(t *testing.T) {
 	}
 	if !strings.Contains(string(mk), "cp plugin/mcpb/icon.png $(DIST)/mcpb/icon.png") {
 		t.Error("X-PLUG-11 the Makefile doesn't pack the icon")
+	}
+}
+
+func TestPluginIcon(t *testing.T) {
+	// X-PLUG-12: the skills plugin carries the extension's icon, byte for
+	// byte, at .claude-plugin/icon.png, and its manifest names that file.
+	ext, err := os.ReadFile(repo("plugin", "mcpb", "icon.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(repo("plugin", "cowork", ".claude-plugin", "icon.png"))
+	if err != nil {
+		t.Fatalf("X-PLUG-12 %v", err)
+	}
+	if !bytes.Equal(got, ext) {
+		t.Error("X-PLUG-12 the plugin's icon differs from the extension's; copy plugin/mcpb/icon.png over it")
+	}
+	b, err := os.ReadFile(repo("plugin", "cowork", ".claude-plugin", "plugin.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Icon string `json:"icon"`
+	}
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	if m.Icon != "./.claude-plugin/icon.png" {
+		t.Errorf("X-PLUG-12 plugin.json icon = %q; want ./.claude-plugin/icon.png", m.Icon)
 	}
 }

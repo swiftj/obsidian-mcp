@@ -623,3 +623,19 @@ The dependency is added in Phase 2, not before.
 
 **Version:** 0.3.6.
 
+## D-022 The same icon for the skills plugin (2026-12-10)
+
+**What** (X-PLUG-12) [owner decision]
+- The plugin carries the extension's icon: a byte-for-byte copy of `plugin/mcpb/icon.png` at `plugin/cowork/.claude-plugin/icon.png`, named by `"icon": "./.claude-plugin/icon.png"` in `plugin.json`. A test fails if the two files differ.
+
+**Why this field and this path**
+- **Documented:** `plugin.json` has an `icon` field, a path to an image inside the plugin. The plugin manifest reference (code.claude.com/docs/en/plugins/manifest-reference, read 2026-12-10) says it is for the plugin's listing in Anthropic's directory and that Claude Code doesn't read it. No size or format is given.
+- **Prior art:** two of Anthropic's own plugins (`claude-for-manufacturing`, `champion-kit`) keep a 512 or 1024 px PNG at `.claude-plugin/icon.png`, with no `icon` key. We use that path, and also name it, so both ways of finding it work.
+- It is not at the top level and not in `bin/`, which Cowork refuses.
+
+**Not known** [assumed]
+- Whether Claude Desktop shows this icon for a plugin uploaded as a zip under Customize › Plugins. The docs don't say, and it wasn't tried. If it doesn't, nothing breaks: the plugin shows the default icon as before.
+- Claude Code before 2.1.281 warns about `icon` as an unknown field and still loads the plugin.
+
+**Version:** 0.3.7.
+

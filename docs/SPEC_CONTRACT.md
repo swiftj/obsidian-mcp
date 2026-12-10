@@ -247,6 +247,7 @@ Each requirement is a single line:
 - **X-PLUG-09** `p7` Only `dist/obs-mcp-darwin-arm64.mcpb` is built. `verify-static` unzips it and checks the binary inside. ⟨CLAUDE.md §Packaging, §Build⟩
 - **X-PLUG-10** `p8` `make release-dist` builds the release assets: a tarball of `obs-mcp` for each target, the Desktop extension, the skills plugin and `SHA256SUMS`. `make release` publishes them as the GitHub release `v<manifest version>`, and only from a clean, pushed `main` with release notes in `docs/releases/`. ⟨DECISIONS D-016⟩
 - **X-PLUG-11** `p8` The Desktop extension has its own icon: the manifest's `icon` names a 512×512 PNG that is packed at the top of the `.mcpb`. Its source is `plugin/mcpb/icon.svg`. ⟨DECISIONS D-021⟩
+- **X-PLUG-12** `p8` The skills plugin carries the same icon, byte for byte, at `.claude-plugin/icon.png`, and `plugin.json` names it in `icon`. ⟨DECISIONS D-022⟩
 
 ---
 
